@@ -120,7 +120,7 @@ public sealed class GitRepositoryService
 
     public async Task SwitchBranchAsync(string name, CancellationToken cancellationToken = default)
     {
-        ValidateBranchName(name);
+        await ValidateBranchName(name, cancellationToken);
         var status = await GetStatusAsync(cancellationToken);
         if (!status.IsClean)
             throw new InvalidOperationException("Branch switching is blocked while the working tree has changes. Commit or safely stash them first.");
@@ -130,7 +130,7 @@ public sealed class GitRepositoryService
 
     public async Task DeleteBranchAsync(string name, CancellationToken cancellationToken = default)
     {
-        ValidateBranchName(name);
+        await ValidateBranchName(name, cancellationToken);
         var status = await GetStatusAsync(cancellationToken);
         if (string.Equals(status.Branch, name, StringComparison.Ordinal))
             throw new InvalidOperationException("The currently checked-out branch cannot be deleted.");
@@ -147,7 +147,7 @@ public sealed class GitRepositoryService
 
     public async Task<GitCommandResult> MergeBranchAsync(string name, CancellationToken cancellationToken = default)
     {
-        ValidateBranchName(name);
+        await ValidateBranchName(name, cancellationToken);
         var status = await GetStatusAsync(cancellationToken);
         if (!status.IsClean)
             throw new InvalidOperationException("Merge is blocked while the working tree has changes. Commit or safely stash them first.");
