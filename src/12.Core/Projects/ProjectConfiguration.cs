@@ -17,6 +17,7 @@ public sealed record ProjectConfiguration
         ["release"] = new() { Configuration = "Release" }
     };
     public DeploymentConfiguration Deployment { get; init; } = new();
+    public Dictionary<string, LanguageServerConfiguration> LanguageServers { get; init; } = new(StringComparer.OrdinalIgnoreCase);
 
     public static ProjectConfiguration Load(string path)
     {
