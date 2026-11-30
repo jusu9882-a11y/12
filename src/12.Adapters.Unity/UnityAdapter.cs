@@ -19,6 +19,7 @@ public sealed class UnityAdapter(ProcessRunner runner) : IProjectAdapter
     public async Task<BuildResult> BuildAsync(BuildRequest request, IProgress<BuildOutput>? output, CancellationToken cancellationToken)
     {
         var root = Path.GetFullPath(request.Project.ProjectRoot); var editor = ResolveEditor(request.Project.Configuration.Toolchains.Unity.EditorPath);
+        InstallBuildScript(root);
         if (string.IsNullOrWhiteSpace(editor) || !File.Exists(editor)) return new(false, null, null, TimeSpan.Zero, "Unity Editor executable not found.");
         var profile = request.Project.Configuration.BuildProfiles.TryGetValue(request.Profile, out var p) ? p : new BuildProfile();
         var target = request.Target ?? (string.IsNullOrWhiteSpace(profile.Platform) ? "StandaloneWindows64" : profile.Platform);
@@ -37,6 +38,19 @@ public sealed class UnityAdapter(ProcessRunner runner) : IProjectAdapter
     public Task<DeployResult> DeployAsync(DeployRequest request, CancellationToken cancellationToken) => Task.FromResult(new DeployResult(false, request.DeviceId, "Unity deployment is platform-specific and is not yet available through this adapter."));
     public Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<DeviceInfo>>([]);
     public Task CleanAsync(ProjectContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private static void InstallBuildScript(string projectRoot)
+    {
+        var destination = Path.Combine(projectRoot, "Assets", "Editor", "12Integration", "BuildAutomation.cs");
+        if (File.Exists(destination)) return;
+        var assembly = typeof(UnityAdapter).Assembly;
+        var resource = assembly.GetManifestResourceNames().FirstOrDefault(name => name.EndsWith("Editor.BuildAutomation.cs", StringComparison.Ordinal));
+        if (resource is null) throw new InvalidOperationException("Embedded Unity build automation script is missing from the adapter assembly.");
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        using var source = assembly.GetManifestResourceStream(resource) ?? throw new InvalidOperationException("Unable to read embedded Unity build script.");
+        using var target = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        source.CopyTo(target);
+    }
 
     private static string? ResolveEditor(string configured)
     {
