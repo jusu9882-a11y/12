@@ -146,7 +146,7 @@ public sealed class ProjectRequirementAnalyzerTests
             File.WriteAllText(Path.Combine(app, "build.gradle.kts"),
                 "android { compileSdk = libs.versions.compileSdk.get(); defaultConfig { minSdk = libs.versions.minSdk.get(); targetSdk = libs.versions.targetSdk.get() } }");
             File.WriteAllText(Path.Combine(catalog, "libs.versions.toml"),
-                "[versions]\ncompileSdk = \"35\"\nminSdk = \"24\"\ntargetSdk = \"34\"\n");
+                "[versions]\ncompile-sdk = \"35\"\nmin-sdk = \"24\"\ntarget-sdk = \"34\"\n");
             var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native",
                 new ToolchainConfiguration { Android = new AndroidToolchain { SdkPath = sdk } });
 
