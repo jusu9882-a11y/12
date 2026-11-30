@@ -87,7 +87,7 @@ public sealed class GitRepositoryServiceTests
             var git = new GitRepositoryService(local);
             var pull = await git.PullAsync();
             Assert.True(pull.Success, pull.StandardError);
-            Assert.Equal("peer update\n", await File.ReadAllTextAsync(Path.Combine(local, "shared.txt")));
+            Assert.Equal("peer update\n", (await File.ReadAllTextAsync(Path.Combine(local, "shared.txt"))).Replace("\r\n", "\n", StringComparison.Ordinal));
 
             await File.WriteAllTextAsync(Path.Combine(local, "shared.txt"), "local update\n");
             await RunGitAsync(local, "add", "--", "shared.txt");
