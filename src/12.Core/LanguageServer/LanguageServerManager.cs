@@ -36,7 +36,7 @@ public sealed class LanguageServerManager : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_disposed) throw new ObjectDisposedException(GetType().FullName);
             if (_documents.ContainsKey(uri)) return true;
             if (_clients.TryGetValue(languageId, out var existing) && !existing.IsRunning)
             {
