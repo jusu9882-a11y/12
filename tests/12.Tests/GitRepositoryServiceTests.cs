@@ -30,7 +30,8 @@ public sealed class GitRepositoryServiceTests
 
             var status = await git.GetStatusAsync();
             Assert.Equal(2, status.Changes.Count);
-            Assert.Contains(status.Changes, item => item.Path == "source file.txt" && item.Status.Contains('M'));
+            Assert.Contains(status.Changes, item => item.Path == "source file.txt");
+            Assert.Equal(" M", status.Changes.Single(item => item.Path == "source file.txt").Status);
             Assert.Contains(status.Changes, item => item.Path == "new file.txt" && item.IsUntracked);
 
             var diff = await git.GetDiffAsync("source file.txt");
