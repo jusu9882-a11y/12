@@ -39,7 +39,7 @@ public sealed class ToolchainDetectorTests
                 Toolchains = new ToolchainConfiguration
                 {
                     Android = new AndroidToolchain { SdkPath = sdk, JavaHome = javaHome },
-                    Unreal = new UnrealToolchain { EnginePath = engine },
+                    Unreal = new UnrealToolchain { EnginePath = engine, UnrealBuildToolPath = Path.Combine("Engine", "Binaries", "DotNET", "UnrealBuildTool", "UnrealBuildTool.dll"), RunUATPath = Path.Combine("Engine", "Build", "BatchFiles", OperatingSystem.IsWindows() ? "RunUAT.bat" : "RunUAT.sh") },
                     Unity = new UnityToolchain { EditorPath = unity }
                 }
             };
