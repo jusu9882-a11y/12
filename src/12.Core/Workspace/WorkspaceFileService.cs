@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Twelve.Core.Workspace;
+namespace _12.Core.Workspace;
 
 public sealed record WorkspaceEntry(string Name, string FullPath, bool IsDirectory, long? Length);
 
