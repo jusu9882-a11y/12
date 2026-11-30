@@ -48,6 +48,11 @@ public sealed partial class MainWindow : Window
     private LanguageServerManager? _languageServers;
     private GitRepositoryService? _gitRepository;
     private string? _selectedGitPath;
+    private readonly AndroidLogcatService _logcatService = new(new ProcessRunner());
+    private CancellationTokenSource? _logcatCancellation;
+    private Task? _logcatTask;
+    private DeviceInfo? _selectedAndroidDevice;
+    private string? _lastBuildArtifactPath;
 
     public MainWindow()
 {
@@ -65,6 +70,7 @@ public sealed partial class MainWindow : Window
     {
         _completionWindow?.Close();
         _textMateInstallation?.Dispose();
+        await StopLogcatAsync();
         if (_languageServers is not null) await _languageServers.DisposeAsync();
         await _terminal.DisposeAsync();
     };
@@ -81,6 +87,11 @@ public sealed partial class MainWindow : Window
         if (folders.Count == 0) return;
         var path = folders[0].TryGetLocalPath();
         if (path is null) return;
+        await StopLogcatAsync();
+        _selectedAndroidDevice = null;
+        _lastBuildArtifactPath = null;
+        DeployButton.IsEnabled = false;
+        SelectedDeviceText.Text = "No device selected";
         try
         {
             var discovered = ProjectDiscovery.Discover(path);
@@ -880,49 +891,217 @@ public sealed partial class MainWindow : Window
     }
 
     private async void RefreshDevices_Click(object? sender, RoutedEventArgs e)
+        => await RefreshDevicesAsync();
+
+    private async Task RefreshDevicesAsync()
     {
         DeviceItems.Children.Clear();
         if (_activeProject is null)
         {
-            DevicesStatusText.Text = "Open a project first.";
+            DevicesStatusText.Text = "Open an Android project first.";
             return;
         }
-
-        var adapter = CreateAdapter(_activeProject.Configuration.Project.Target);
-        if (adapter is null)
+        if (!string.Equals(_activeProject.Configuration.Project.Target, "android-native", StringComparison.OrdinalIgnoreCase))
         {
-            DevicesStatusText.Text = "No device provider is available for this target.";
+            DevicesStatusText.Text = "ADB device discovery is available for Android projects.";
             return;
         }
 
-        DevicesStatusText.Text = "Querying connected devices...";
+        DevicesStatusText.Text = "Querying ADB devices...";
         try
         {
-            var devices = await adapter.GetDevicesAsync(CancellationToken.None);
+            var adapter = new AndroidAdapter(new ProcessRunner());
+            var devices = await adapter.GetDevicesAsync(GetAndroidAdbExecutable(), CancellationToken.None);
             if (devices.Count == 0)
             {
-                DevicesStatusText.Text = "No devices reported by the target toolchain.";
+                _selectedAndroidDevice = null;
+                SelectedDeviceText.Text = "No device selected";
+                DeployButton.IsEnabled = false;
+                DevicesStatusText.Text = "No devices attached. Connect a device and enable USB debugging.";
                 return;
             }
 
-            DevicesStatusText.Text = $"{devices.Count} device(s) reported.";
+            DevicesStatusText.Text = $"{devices.Count} ADB device(s) found.";
             foreach (var device in devices)
             {
                 var item = new Button
                 {
                     Content = $"{device.Name}\n{device.Platform} · {device.State}\n{device.Id}",
+                    Tag = device.Id,
                     HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
-                    Background = Avalonia.Media.Brush.Parse("#202A39"),
+                    Background = _selectedAndroidDevice?.Id == device.Id
+                        ? Avalonia.Media.Brush.Parse("#34435D")
+                        : Avalonia.Media.Brush.Parse("#202A39"),
                     Foreground = Avalonia.Media.Brush.Parse("#D7E0EF"),
                     Padding = new Avalonia.Thickness(9)
                 };
-                item.Click += (_, _) => StatusText.Text = $"Selected device · {device.Name} ({device.Id}). Deployment must be initiated through a supported adapter.";
+                item.Click += (_, _) => SelectAndroidDevice(device);
                 DeviceItems.Children.Add(item);
+            }
+
+            if (_selectedAndroidDevice is not null)
+            {
+                var stillConnected = devices.FirstOrDefault(device => device.Id == _selectedAndroidDevice.Id);
+                if (stillConnected is null)
+                {
+                    _selectedAndroidDevice = null;
+                    SelectedDeviceText.Text = "Previously selected device disconnected";
+                    DeployButton.IsEnabled = false;
+                    if (_logcatCancellation is not null) _logcatCancellation.Cancel();
+                }
+                else SelectAndroidDevice(stillConnected);
             }
         }
         catch (Exception ex)
         {
-            DevicesStatusText.Text = $"Device query failed: {ex.Message}";
+            DevicesStatusText.Text = $"ADB device query failed: {ex.Message}";
+        }
+    }
+
+    private void SelectAndroidDevice(DeviceInfo device)
+    {
+        _selectedAndroidDevice = device;
+        var authorized = string.Equals(device.State, "device", StringComparison.OrdinalIgnoreCase);
+        SelectedDeviceText.Text = $"{device.Name} · {device.Id} · {device.State}";
+        DeployButton.IsEnabled = authorized && !string.IsNullOrWhiteSpace(_lastBuildArtifactPath);
+        StartLogcatButton.IsEnabled = authorized && _logcatCancellation is null;
+        foreach (var child in DeviceItems.Children.OfType<Button>())
+            child.Background = Equals(child.Tag, device.Id)
+                ? Avalonia.Media.Brush.Parse("#34435D")
+                : Avalonia.Media.Brush.Parse("#202A39");
+        StatusText.Text = authorized
+            ? $"Selected Android device · {device.Name}"
+            : $"Device {device.Id} is {device.State}; authorize it on the device before deploying or streaming Logcat.";
+    }
+
+    private string GetAndroidAdbExecutable()
+    {
+        if (_activeProject is null) return OperatingSystem.IsWindows() ? "adb.exe" : "adb";
+        var android = _activeProject.Configuration.Toolchains.Android;
+        if (!string.IsNullOrWhiteSpace(android.AdbPath))
+            return Environment.ExpandEnvironmentVariables(android.AdbPath);
+        var sdk = !string.IsNullOrWhiteSpace(android.SdkPath)
+            ? Environment.ExpandEnvironmentVariables(android.SdkPath)
+            : Environment.GetEnvironmentVariable("ANDROID_HOME") ?? Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT");
+        if (!string.IsNullOrWhiteSpace(sdk))
+            return Path.Combine(sdk, "platform-tools", OperatingSystem.IsWindows() ? "adb.exe" : "adb");
+        var configured = Environment.GetEnvironmentVariable("ADB");
+        return !string.IsNullOrWhiteSpace(configured) ? configured : (OperatingSystem.IsWindows() ? "adb.exe" : "adb");
+    }
+
+    private async void DeploySelectedDevice_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null || _selectedAndroidDevice is null)
+        {
+            DevicesStatusText.Text = "Select an authorized Android device first.";
+            return;
+        }
+        if (!string.Equals(_selectedAndroidDevice.State, "device", StringComparison.OrdinalIgnoreCase))
+        {
+            DevicesStatusText.Text = "The selected device is not authorized. Accept the USB debugging prompt and refresh devices.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_lastBuildArtifactPath) || !File.Exists(_lastBuildArtifactPath))
+        {
+            DevicesStatusText.Text = "Build an APK first. Android App Bundles (.aab) cannot be installed directly with adb install.";
+            return;
+        }
+
+        DeployButton.IsEnabled = false;
+        try
+        {
+            var adapter = new AndroidAdapter(new ProcessRunner());
+            var result = await adapter.DeployAsync(
+                new DeployRequest(_activeProject, _selectedAndroidDevice.Id, _lastBuildArtifactPath),
+                CancellationToken.None);
+            DevicesStatusText.Text = result.Succeeded
+                ? $"Installed on {_selectedAndroidDevice.Name}."
+                : $"Install failed · {result.Message}";
+            StatusText.Text = result.Succeeded ? "APK deployment completed." : "APK deployment failed.";
+            BuildOutputText.Text += $"{Environment.NewLine}[deploy] {result.Message}{Environment.NewLine}";
+        }
+        catch (Exception ex)
+        {
+            DevicesStatusText.Text = $"APK deployment failed · {ex.Message}";
+        }
+        finally
+        {
+            DeployButton.IsEnabled = _selectedAndroidDevice is { State: "device" } &&
+                !string.IsNullOrWhiteSpace(_lastBuildArtifactPath);
+        }
+    }
+
+    private async void StartLogcat_Click(object? sender, RoutedEventArgs e)
+        => await StartLogcatAsync();
+
+    private async Task StartLogcatAsync()
+    {
+        if (_activeProject is null || _selectedAndroidDevice is null ||
+            !string.Equals(_activeProject.Configuration.Project.Target, "android-native", StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(_selectedAndroidDevice.State, "device", StringComparison.OrdinalIgnoreCase))
+        {
+            DevicesStatusText.Text = "Select an authorized Android device before starting Logcat.";
+            return;
+        }
+        if (_logcatCancellation is not null) return;
+
+        var cancellation = new CancellationTokenSource();
+        _logcatCancellation = cancellation;
+        StartLogcatButton.IsEnabled = false;
+        StopLogcatButton.IsEnabled = true;
+        LogcatOutputText.Text = $"Streaming device {_selectedAndroidDevice.Id}...{Environment.NewLine}";
+        var deviceId = _selectedAndroidDevice.Id;
+        var filter = LogcatFilterText.Text?.Trim();
+        var progress = new Progress<BuildOutput>(item => Dispatcher.UIThread.Post(() =>
+        {
+            LogcatOutputText.Text += $"[{item.Stream}] {item.Text}{Environment.NewLine}";
+            if (LogcatOutputText.Text.Length > 120000)
+                LogcatOutputText.Text = LogcatOutputText.Text[^90000..];
+        }));
+
+        try
+        {
+            _logcatTask = _logcatService.StreamAsync(GetAndroidAdbExecutable(), deviceId, progress, cancellation.Token, filter);
+            var result = await _logcatTask;
+            if (!cancellation.IsCancellationRequested && result.ExitCode != 0)
+                LogcatOutputText.Text += $"[system] adb logcat exited with code {result.ExitCode}.{Environment.NewLine}";
+        }
+        catch (OperationCanceledException)
+        {
+            LogcatOutputText.Text += $"[system] Logcat stopped.{Environment.NewLine}";
+        }
+        catch (Exception ex)
+        {
+            LogcatOutputText.Text += $"[error] {ex.Message}{Environment.NewLine}";
+            DevicesStatusText.Text = $"Logcat failed · {ex.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(_logcatCancellation, cancellation))
+            {
+                _logcatCancellation = null;
+                _logcatTask = null;
+                cancellation.Dispose();
+                StopLogcatButton.IsEnabled = false;
+                StartLogcatButton.IsEnabled = _selectedAndroidDevice is { State: "device" };
+            }
+        }
+    }
+
+    private async void StopLogcat_Click(object? sender, RoutedEventArgs e)
+        => await StopLogcatAsync();
+
+    private async Task StopLogcatAsync()
+    {
+        var cancellation = _logcatCancellation;
+        if (cancellation is null) return;
+        cancellation.Cancel();
+        var task = _logcatTask;
+        if (task is not null)
+        {
+            try { await task; }
+            catch (OperationCanceledException) { }
+            catch (Exception) { }
         }
     }
 
@@ -979,6 +1158,11 @@ public sealed partial class MainWindow : Window
             if (!validation.IsValid) { StatusText.Text = "Build blocked · toolchain validation failed"; return; }
             var progress = new Progress<BuildOutput>(item => BuildOutputText.Text += $"[{item.Stream}] {item.Text}\n");
             var result = await adapter.BuildAsync(new BuildRequest(_activeProject, "debug"), progress, _buildCancellation.Token);
+            _lastBuildArtifactPath = result.Succeeded && !string.IsNullOrWhiteSpace(result.ArtifactPath) &&
+                Path.GetExtension(result.ArtifactPath).Equals(".apk", StringComparison.OrdinalIgnoreCase)
+                ? result.ArtifactPath : null;
+            DeployButton.IsEnabled = _selectedAndroidDevice is { State: "device" } &&
+                !string.IsNullOrWhiteSpace(_lastBuildArtifactPath);
             StatusText.Text = result.Succeeded ? $"Build succeeded · {result.Duration.TotalSeconds:F1}s" : $"Build failed · {result.Error ?? $"exit code {result.ExitCode}"}";
             BuildOutputText.Text += $"\n{StatusText.Text}\n";
             if (!string.IsNullOrWhiteSpace(result.ArtifactPath)) BuildOutputText.Text += $"Artifact: {result.ArtifactPath}\n";
