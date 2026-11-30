@@ -93,17 +93,6 @@ public sealed partial class MainWindow : Window
         if (folders.Count == 0) return;
         var path = folders[0].TryGetLocalPath();
         if (path is null) return;
-        await StopLogcatAsync();
-        _selectedAndroidDevice = null;
-        _lastBuildArtifactPath = null;
-        _buildArtifacts = [];
-        _lastBuildResult = null;
-        _lastBuildProfile = null;
-        _buildHistory = [];
-        BuildResultsButton.IsEnabled = false;
-        CleanButton.IsEnabled = false;
-        DeployButton.IsEnabled = false;
-        SelectedDeviceText.Text = "No device selected";
         try
         {
             var discovered = ProjectDiscovery.Discover(path);
@@ -115,9 +104,30 @@ public sealed partial class MainWindow : Window
             else
             {
                 var type = target?.Target switch { ProjectTarget.AndroidNative => "android-native", ProjectTarget.Unreal => "unreal", ProjectTarget.Unity => "unity", _ => "" };
+                if (string.IsNullOrWhiteSpace(type))
+                    throw new InvalidDataException("No supported Android, Unreal, or Unity project was detected. No 12.project.json file was created.");
                 configuration = new ProjectConfiguration { Project = new ProjectMetadata { Name = Path.GetFileName(projectRoot), Target = type, Root = "." } };
+                var initialValidation = ProjectConfigurationValidator.Validate(configuration, configPath);
+                if (!initialValidation.IsValid)
+                    throw new InvalidDataException(string.Join(Environment.NewLine, initialValidation.Errors.Select(issue => $"{issue.Code}: {issue.Message}")));
                 await configuration.SaveAsync(configPath);
             }
+            var validation = ProjectConfigurationValidator.Validate(configuration, configPath);
+            if (!validation.IsValid)
+                throw new InvalidDataException("The workspace configuration is invalid. The existing 12.project.json was left unchanged." + Environment.NewLine +
+                    string.Join(Environment.NewLine, validation.Errors.Select(issue => $"{issue.Code}: {issue.Message}")));
+
+            await StopLogcatAsync();
+            _selectedAndroidDevice = null;
+            _lastBuildArtifactPath = null;
+            _buildArtifacts = [];
+            _lastBuildResult = null;
+            _lastBuildProfile = null;
+            _buildHistory = [];
+            BuildResultsButton.IsEnabled = false;
+            CleanButton.IsEnabled = false;
+            DeployButton.IsEnabled = false;
+            SelectedDeviceText.Text = "No device selected";
             if (_languageServers is not null) await _languageServers.DisposeAsync();
             _languageServers = new LanguageServerManager(projectRoot, configuration.LanguageServers);
             _languageServers.ServerError += (language, error) => Dispatcher.UIThread.Post(() => StatusText.Text = $"{language} language server error · {error.Message}");
