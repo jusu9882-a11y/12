@@ -148,6 +148,54 @@ public sealed partial class MainWindow : Window
     }
 
 
+
+    private async void RefreshDevices_Click(object? sender, RoutedEventArgs e)
+    {
+        DeviceItems.Children.Clear();
+        if (_activeProject is null)
+        {
+            DevicesStatusText.Text = "Open a project first.";
+            return;
+        }
+
+        var adapter = CreateAdapter(_activeProject.Configuration.Project.Target);
+        if (adapter is null)
+        {
+            DevicesStatusText.Text = "No device provider is available for this target.";
+            return;
+        }
+
+        DevicesStatusText.Text = "Querying connected devices...";
+        try
+        {
+            var devices = await adapter.GetDevicesAsync(CancellationToken.None);
+            if (devices.Count == 0)
+            {
+                DevicesStatusText.Text = "No devices reported by the target toolchain.";
+                return;
+            }
+
+            DevicesStatusText.Text = $"{devices.Count} device(s) reported.";
+            foreach (var device in devices)
+            {
+                var item = new Button
+                {
+                    Content = $"{device.Name}\n{device.Platform} · {device.State}\n{device.Id}",
+                    HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                    Background = Avalonia.Media.Brush.Parse("#202A39"),
+                    Foreground = Avalonia.Media.Brush.Parse("#D7E0EF"),
+                    Padding = new Avalonia.Thickness(9)
+                };
+                item.Click += (_, _) => StatusText.Text = $"Selected device · {device.Name} ({device.Id}). Deployment must be initiated through a supported adapter.";
+                DeviceItems.Children.Add(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            DevicesStatusText.Text = $"Device query failed: {ex.Message}";
+        }
+    }
+
     private async void TerminalSend_Click(object? sender, RoutedEventArgs e) => await SendTerminalCommandAsync();
 
     private async void TerminalInput_KeyDown(object? sender, KeyEventArgs e)
