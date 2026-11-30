@@ -133,7 +133,7 @@ public sealed class GitRepositoryServiceTests
             await Assert.ThrowsAsync<InvalidOperationException>(() => git.DeleteBranchAsync("feature/test-branch"));
             var merge = await git.MergeBranchAsync("feature/test-branch");
             Assert.True(merge.Success, merge.StandardError);
-            Assert.Equal("feature\n", await File.ReadAllTextAsync(Path.Combine(root, "feature.txt")));
+            Assert.Equal("feature\n", (await File.ReadAllTextAsync(Path.Combine(root, "feature.txt"))).Replace("\r\n", "\n"));
             await git.DeleteBranchAsync("feature/test-branch");
             Assert.DoesNotContain("feature/test-branch", await git.GetLocalBranchesAsync());
 
