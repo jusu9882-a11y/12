@@ -13,7 +13,7 @@
       </DockPanel>
     </Border>
     <Border Grid.Row="1" Grid.Column="0" Background="#151B26" BorderBrush="#2A3547" BorderThickness="0,0,1,0" Padding="10">
-      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
+      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto">
         <TextBlock Grid.Row="0" Text="EXPLORER" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="4,4,0,12"/>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ExplorerItems" Spacing="3"/></ScrollViewer>
         <Border Grid.Row="2" Height="1" Background="#2A3547" Margin="0,10"/>
@@ -45,6 +45,12 @@
         </ScrollViewer>
         <TextBox Grid.Row="12" x:Name="GitCommitMessage" Watermark="Commit message..." Margin="0,5"/>
         <Button Grid.Row="13" Content="Commit staged changes" Click="CommitGit_Click" HorizontalAlignment="Stretch" Margin="0,3"/>
+        <TextBlock Grid.Row="14" x:Name="GitRemoteText" Text="Remotes · none" Foreground="#9AAAC2" FontSize="10" TextWrapping="Wrap" Margin="4,3"/>
+        <TextBox Grid.Row="15" x:Name="GitUpstreamInput" Watermark="Upstream: origin/branch" Margin="0,3"/>
+        <StackPanel Grid.Row="16" Orientation="Horizontal" Spacing="5" Margin="0,3">
+          <Button Content="Fetch &amp; Prune" Click="FetchGit_Click" Padding="8,4"/>
+          <Button Content="Set Upstream" Click="SetGitUpstream_Click" Padding="8,4"/>
+        </StackPanel>
       </Grid>
     </Border>
     <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*,220">
