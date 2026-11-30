@@ -969,6 +969,38 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { GitStatusText.Text = $"Could not abort merge · {ex.Message}"; }
     }
 
+    private async void ResolveGitConflicts_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null) { GitStatusText.Text = "Open a Git repository first."; return; }
+        if (_documents.Values.Any(document => document.IsDirty))
+        {
+            GitStatusText.Text = "Save or close modified editor tabs before resolving conflicts.";
+            return;
+        }
+        try
+        {
+            var conflicts = await _gitRepository.GetConflictedFilesAsync();
+            if (conflicts.Count == 0) { GitStatusText.Text = "No unresolved Git conflicts."; return; }
+            var window = new GitConflictResolutionWindow(_gitRepository);
+            await window.ShowDialog(this);
+            await RefreshExplorerAsync();
+            await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Could not open conflict resolution · {ex.Message}"; }
+    }
+
+    private async void ShowGitHistory_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null) { GitStatusText.Text = "Open a Git repository first."; return; }
+        try
+        {
+            var commits = await _gitRepository.GetRecentCommitsAsync(100);
+            var window = new GitHistoryWindow(commits);
+            await window.ShowDialog(this);
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Could not load Git history · {ex.Message}"; }
+    }
+
     private async void RefreshGit_Click(object? sender, RoutedEventArgs e)
         => await RefreshGitAsync();
 
