@@ -303,7 +303,6 @@ public sealed partial class MainWindow : Window
         {
             e.Handled = true;
             FindText.Focus();
-            ReplaceText.Focus();
             return;
         }
         if (e.Key == Key.Escape && _completionWindow is not null)
