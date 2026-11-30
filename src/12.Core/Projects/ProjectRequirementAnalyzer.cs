@@ -321,7 +321,7 @@ public static class ProjectRequirementAnalyzer
         {
             try
             {
-                var match = Regex.Match(File.ReadAllText(file), referencePattern,
+                var match = Regex.Match(RemoveGradleComments(File.ReadAllText(file)), referencePattern,
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (match.Success) aliases.Add(match.Groups[1].Value.Replace('.', '-'));
             }
@@ -356,13 +356,21 @@ public static class ProjectRequirementAnalyzer
         return null;
     }
 
+
+    private static string RemoveGradleComments(string source)
+    {
+        // Preserve URL schemes while removing ordinary line and block comments.
+        source = Regex.Replace(source, @"/\*[\s\S]*?\*/", " ");
+        return Regex.Replace(source, @"(?<!:)//[^\r\n]*", " ");
+    }
+
     private static string? FindStringSetting(IEnumerable<string> files, string pattern)
     {
         foreach (var file in files)
         {
             try
             {
-                var match = Regex.Match(File.ReadAllText(file), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                var match = Regex.Match(RemoveGradleComments(File.ReadAllText(file)), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (match.Success) return match.Groups[1].Value;
             }
             catch (IOException) { }
