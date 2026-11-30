@@ -132,7 +132,6 @@ public sealed class ProjectRequirementAnalyzerTests
     }
 
     [Fact]
-    [Fact]
     public void ResolvesAndroidSdkLevelsFromGradleVersionCatalog()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-gradle-catalog-" + Guid.NewGuid().ToString("N"));
