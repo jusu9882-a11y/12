@@ -15,8 +15,6 @@ public sealed class GitConflictResolutionWindow : Window
         AcceptsReturn = true,
         AcceptsTab = true,
         TextWrapping = TextWrapping.NoWrap,
-        HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-        VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
         FontFamily = new FontFamily("Cascadia Code,Consolas,monospace"),
         FontSize = 12
     };
@@ -46,7 +44,7 @@ public sealed class GitConflictResolutionWindow : Window
         actions.Children.Add(chooseOurs);
         actions.Children.Add(chooseTheirs);
         actions.Children.Add(stage);
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(14), RowSpacing = 10 };
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), Margin = new Thickness(14), };
         layout.Children.Add(header);
         Grid.SetRow(_content, 1); layout.Children.Add(_content);
         Grid.SetRow(actions, 2); layout.Children.Add(actions);
