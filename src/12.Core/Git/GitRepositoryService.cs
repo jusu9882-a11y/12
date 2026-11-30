@@ -39,8 +39,9 @@ public sealed class GitRepositoryService
         var branch = "unknown";
         string? tracking = null;
         var changes = new List<GitFileChange>();
-        foreach (var line in lines)
+        for (var i = 0; i < lines.Length; i++)
         {
+            var line = lines[i];
             if (line.Length == 0) continue;
             if (line.StartsWith("## ", StringComparison.Ordinal))
             {
@@ -57,8 +58,6 @@ public sealed class GitRepositoryService
             if (line.Length < 4) continue;
             var status = line[..2];
             var path = line[3..];
-            var renameSeparator = path.LastIndexOf(" -> ", StringComparison.Ordinal);
-            if (renameSeparator >= 0) path = path[(renameSeparator + 4)..];
             var untracked = status == "??";
             changes.Add(new GitFileChange(path, status, !untracked && status[0] != ' ', untracked));
             if (status.Contains('R') || status.Contains('C')) i++;
