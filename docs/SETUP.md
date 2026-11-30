@@ -4,6 +4,7 @@
 
 - .NET 8 SDK
 - Windows 10/11, a supported Linux desktop, or macOS
+- Git 2.x on PATH for source-control integration
 - Network access for the first NuGet restore
 
 ## Build the IDE
@@ -40,7 +41,12 @@ Install the Unity Editor version required by `ProjectVersion.txt` and the build 
 - Android Gradle build and ADB installation paths are implemented. Device enumeration parser and Logcat process streaming are available in adapter code; device UI and Logcat controls remain in progress.
 - UnrealBuildTool build and RunUAT packaging command paths are implemented. Generic deployment is deliberately reported unsupported until a platform-specific transport is configured.
 - Unity batch-mode build and a project-local build automation entry point are implemented. Unity deployment and editor-version/module discovery remain in progress.
-- The initial desktop shell opens/imports a detected project and can invoke a debug build. Explorer, editor/LSP, integrated terminal, Git UI, and full device/diagnostics panels remain in progress.
+- The desktop shell opens/imports a detected project, edits workspace files in place, and invokes the selected native adapter build.
+- The editor uses AvaloniaEdit with TextMate syntax highlighting, multi-file tabs, save/dirty tracking, find/replace, and configured LSP features.
+- The integrated terminal and Git source-control panel are available. Git supports status, selected-file diff, staging, commit, push, and fast-forward-only pull. Pull is blocked when the worktree is dirty or editor tabs are open.
+- Device discovery and diagnostics are available in the inspector. The Logcat streaming service exists, but its full UI remains in progress.
+
+Git operations use the Git executable installed on the host and the credentials/remotes already configured in that repository. Pull uses --ff-only to avoid creating merge commits and is disabled while editor tabs are open. Push uses the current branch's configured upstream. Branch switching and conflict resolution are not yet provided by the IDE.
 
 Run CI and inspect the Actions tab for actual build/test results. A successful configuration commit is not proof of a successful build.
 
