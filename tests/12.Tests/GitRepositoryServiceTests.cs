@@ -33,6 +33,7 @@ public sealed class GitRepositoryServiceTests
             Assert.True(status.Changes.Any(item => item.Path == "source file.txt"), string.Join(" | ", status.Changes));
             Assert.Equal(" M", status.Changes.Single(item => item.Path == "source file.txt").Status);
             Assert.True(status.Changes.Any(item => item.Path == "new file.txt" && item.IsUntracked), string.Join(" | ", status.Changes));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => git.PullAsync());
 
             var diff = await git.GetDiffAsync("source file.txt");
             Assert.True(diff.Success, diff.StandardError);
