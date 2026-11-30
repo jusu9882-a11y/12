@@ -329,7 +329,14 @@ public static class ProjectRequirementAnalyzer
             {
                 var match = Regex.Match(RemoveGradleComments(File.ReadAllText(file)), referencePattern,
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                if (match.Success) aliases.Add(NormalizeCatalogAlias(match.Groups[1].Value));
+                if (match.Success)
+                {
+                    var alias = match.Groups[1].Value;
+                    // Gradle Provider accessors append .get(); it is not part of the TOML alias.
+                    if (alias.EndsWith(".get", StringComparison.OrdinalIgnoreCase))
+                        alias = alias[..^4];
+                    aliases.Add(NormalizeCatalogAlias(alias));
+                }
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
