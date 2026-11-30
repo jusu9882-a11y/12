@@ -31,9 +31,12 @@ public static class ProjectRequirementAnalyzer
         var wrapperJar = Path.Combine(root, "gradle", "wrapper", "gradle-wrapper.jar");
         var gradleFiles = EnumerateGradleFiles(root).ToArray();
         var scriptExists = gradleFiles.Length > 0 || File.Exists(wrapper);
-        var compileSdk = FindIntegerSetting(gradleFiles, @"compileSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{2,3})");
-        var minSdk = FindIntegerSetting(gradleFiles, @"minSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{1,3})");
-        var targetSdk = FindIntegerSetting(gradleFiles, @"targetSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{1,3})");
+        var compileSdk = FindIntegerSetting(gradleFiles, @"compileSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{2,3})")
+            ?? FindCatalogIntegerSetting(root, gradleFiles, "compileSdk");
+        var minSdk = FindIntegerSetting(gradleFiles, @"minSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{1,3})")
+            ?? FindCatalogIntegerSetting(root, gradleFiles, "minSdk");
+        var targetSdk = FindIntegerSetting(gradleFiles, @"targetSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{1,3})")
+            ?? FindCatalogIntegerSetting(root, gradleFiles, "targetSdk");
         var buildToolsVersion = FindStringSetting(gradleFiles, @"buildToolsVersion\s*(?:=\s*)?[""'](\d+\.\d+\.\d+)[""']");
         var sdkRoot = !string.IsNullOrWhiteSpace(toolchain.SdkPath)
             ? Environment.ExpandEnvironmentVariables(toolchain.SdkPath)
@@ -305,6 +308,51 @@ public static class ProjectRequirementAnalyzer
         {
             if (versionPattern.IsMatch(current.Name)) return current.Name;
         }
+        return null;
+    }
+
+
+    private static int? FindCatalogIntegerSetting(string root, IEnumerable<string> gradleFiles, string settingName)
+    {
+        // Resolve only explicit Gradle version-catalog references. Dynamic expressions remain unknown.
+        var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var referencePattern = $@"\\b{Regex.Escape(settingName)}(?:Version)?\\s*(?:=\\s*)?libs\\.versions\\.([A-Za-z0-9_.-]+)";
+        foreach (var file in gradleFiles)
+        {
+            try
+            {
+                var match = Regex.Match(File.ReadAllText(file), referencePattern,
+                    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (match.Success) aliases.Add(match.Groups[1].Value.Replace('.', '-'));
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        if (aliases.Count == 0) return null;
+        var catalogPath = Path.Combine(root, "gradle", "libs.versions.toml");
+        if (!File.Exists(catalogPath)) return null;
+        try
+        {
+            var inVersions = false;
+            foreach (var rawLine in File.ReadLines(catalogPath))
+            {
+                var line = rawLine.Trim();
+                if (line.Length == 0 || line.StartsWith('#')) continue;
+                if (line.StartsWith('[') && line.EndsWith(']'))
+                {
+                    inVersions = string.Equals(line, "[versions]", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+                if (!inVersions) continue;
+                var match = Regex.Match(line, @"^([A-Za-z0-9_.-]+)\\s*=\\s*(?:[\""'](\\d+)[\""']|(\\d+))(?:\\s*(?:#.*)?)$");
+                if (!match.Success || !aliases.Contains(match.Groups[1].Value)) continue;
+                var value = match.Groups[2].Success ? match.Groups[2].Value : match.Groups[3].Value;
+                if (int.TryParse(value, out var parsed)) return parsed;
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
         return null;
     }
 
