@@ -37,7 +37,7 @@ public static class ProjectDiscovery
     {
         var unreal = Directory.EnumerateFiles(path, "*.uproject", SearchOption.TopDirectoryOnly).FirstOrDefault();
         if (unreal is not null) return (ProjectTarget.Unreal, unreal);
-        if (File.Exists(Path.Combine(path, "Assets", "..", "Packages", "manifest.json")) && Directory.Exists(Path.Combine(path, "ProjectSettings")))
+        if (Directory.Exists(Path.Combine(path, "Assets")) && File.Exists(Path.Combine(path, "Packages", "manifest.json")) && Directory.Exists(Path.Combine(path, "ProjectSettings")) )
             return (ProjectTarget.Unity, Path.Combine(path, "ProjectSettings"));
         var gradle = new[] { "settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts", "gradlew" }
             .Select(file => Path.Combine(path, file)).FirstOrDefault(File.Exists);
