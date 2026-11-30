@@ -180,6 +180,7 @@ public sealed class ProjectRequirementAnalyzerTests
         finally { Directory.Delete(root, recursive: true); }
     }
 
+    [Fact]
     public void DetectsAndroidMinAndTargetSdkLevelsAndReportsConflicts()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-android-sdk-levels-" + Guid.NewGuid().ToString("N"));
