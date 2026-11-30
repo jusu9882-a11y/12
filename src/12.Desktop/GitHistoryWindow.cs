@@ -31,7 +31,7 @@ public sealed class GitHistoryWindow : Window
             if (list.SelectedItem is ListBoxItem item && item.Tag is string hash)
                 detail.Text = hash;
         };
-        var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(14), RowSpacing = 8 };
+        var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(14), };
         layout.Children.Add(list);
         Grid.SetRow(detail, 1); layout.Children.Add(detail);
         Content = layout;
