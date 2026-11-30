@@ -11,7 +11,7 @@
 - Editor workflows: find/replace, formatting requests, LSP completion popup, hover, definition navigation, and clickable diagnostics.
 - Configurable stdio Language Server Protocol integration with per-language server processes, initialize/open/change/close lifecycle, and error/output routing. Language-server executables must be installed separately and configured by the project.
 - Integrated interactive terminal with streamed output and process-tree cancellation.
-- Git source-control panel: real repository detection, branch and working-tree status, selected-file diff, explicit per-file staging, and commits of staged changes. Git commands use argument lists rather than shell interpolation. Push/pull and branch management are not yet included.
+- Git source-control panel: real repository detection, branch and working-tree status, selected-file diff, explicit per-file staging, commits of staged changes, push, and fast-forward-only pull. Pull is blocked when the working tree is dirty or editor tabs are open. Git commands use argument lists rather than shell interpolation.
 - Android, Unreal, and Unity project discovery and adapter registry.
 - Android adapter: Gradle Wrapper builds, ADB device discovery, APK installation, artifact discovery, and Logcat service.
 - Unreal adapter: UnrealBuildTool compilation and RunUAT BuildCookRun packaging entry point.
@@ -44,6 +44,6 @@ dotnet run --project src/12.Desktop/12.Desktop.csproj
 
 12 is an active implementation, not yet a completed production IDE. It has not yet completed end-to-end runtime testing across all three desktop operating systems and native engine toolchains. CI build/test results are tracked in [GitHub Actions](https://github.com/jusu9882-a11y/12/actions).
 
-The editor's advanced language features depend on the capabilities of the separately installed and configured language server. No language-server binaries are bundled. Git currently supports local inspection, diff, staging, and commit; remote push/pull and branch management are future work. The Android deployment path is implemented through ADB; Unreal and Unity deployment still require target-specific deployment work. Device discovery and Logcat services exist, but the full device/Logcat UI is not complete. Each engine integration requires its corresponding SDK or editor installation and still needs real-world integration testing.
+The editor's advanced language features depend on the capabilities of the separately installed and configured language server. No language-server binaries are bundled. Git supports local inspection, diff, staging, commit, push, and fast-forward-only pull; branch management is future work. The Android deployment path is implemented through ADB; Unreal and Unity deployment still require target-specific deployment work. Device discovery and Logcat services exist, but the full device/Logcat UI is not complete. Each engine integration requires its corresponding SDK or editor installation and still needs real-world integration testing.
 
 **One workspace. Three native development ecosystems. Zero engine rewrites.**
