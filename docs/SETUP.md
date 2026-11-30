@@ -20,6 +20,10 @@ dotnet run --project src/12.Desktop/12.Desktop.csproj
 
 The Avalonia desktop project is cross-platform. Release packaging for each OS should be produced on that OS or with an appropriate .NET RID and native packaging toolchain.
 
+## Native toolchain detection
+
+The project inspector's **Detect** action checks the project-configured paths and supported environment variables for Android SDK, ADB, Java, Unreal Engine, UnrealBuildTool, RunUAT, and Unity Editor. Detection is read-only: it does not install tools, change PATH, edit shell profiles, or modify `12.project.json`. Missing entries include a short setup hint. The detector checks whether the configured executables and directories exist; it does not claim to validate license status, SDK component completeness, or engine compatibility.
+
 ## Android native projects
 
 Install a JDK, Android SDK platform-tools, Android SDK platforms/build-tools, and keep the project's Gradle Wrapper. Configure `toolchains.android.sdkPath`, `javaHome`, `adbPath`, and `ndkPath` in `12.project.json` where needed, or use `ANDROID_HOME` / `ANDROID_SDK_ROOT` and `JAVA_HOME`. The adapter runs the project's own Gradlew script; it does not replace Gradle or the Android Gradle Plugin. Connected devices require USB debugging authorization.
