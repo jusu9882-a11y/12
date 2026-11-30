@@ -63,6 +63,13 @@ public sealed partial class MainWindow : Window
     public MainWindow()
 {
     InitializeComponent();
+
+    // AvaloniaEdit's custom control is not reliably assigned through the
+    // generated name field in every publish mode. Resolve it from the loaded
+    // window namescope before wiring editor events.
+    EditorText = this.FindControl<TextEditor>("EditorText")
+        ?? throw new InvalidOperationException("The editor control 'EditorText' was not found in MainWindow.axaml.");
+
     EditorText.TextChanged += EditorText_TextChanged;
     EditorText.KeyDown += EditorText_KeyDown;
     FindText.KeyDown += FindText_KeyDown;
