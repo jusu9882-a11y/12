@@ -866,6 +866,7 @@ public sealed partial class MainWindow : Window
         if (_gitRepository is null)
         {
             GitBranchText.Text = "No project open";
+            GitRemoteText.Text = "Remotes · none";
             GitStatusText.Text = "Open a project to inspect Git.";
             return;
         }
@@ -874,11 +875,15 @@ public sealed partial class MainWindow : Window
             if (!await _gitRepository.IsRepositoryAsync())
             {
                 GitBranchText.Text = "Not a Git repository";
+                GitRemoteText.Text = "Remotes · none";
                 GitStatusText.Text = "Initialize or clone a repository to use source control.";
                 return;
             }
             var status = await _gitRepository.GetStatusAsync();
-            GitBranchText.Text = "Branch · " + status.Branch;
+            var upstream = await _gitRepository.GetUpstreamAsync();
+            GitBranchText.Text = "Branch · " + status.Branch + (upstream is null ? " · No upstream" : " · Tracks " + upstream);
+            var remotes = await _gitRepository.GetRemotesAsync();
+            GitRemoteText.Text = remotes.Count == 0 ? "Remotes · none configured" : "Remotes · " + string.Join(", ", remotes.Select(remote => remote.Name));
             GitBranchSelector.ItemsSource = await _gitRepository.GetLocalBranchesAsync();
             GitBranchSelector.SelectedItem = status.Branch;
             GitStatusText.Text = status.IsClean
@@ -912,11 +917,44 @@ public sealed partial class MainWindow : Window
         catch (Exception ex)
         {
             GitBranchText.Text = "Git unavailable";
+            GitRemoteText.Text = "Remotes · unavailable";
             GitStatusText.Text = ex.Message;
         }
     }
 
     private string? SelectedGitBranch() => GitBranchSelector.SelectedItem?.ToString();
+    private async void FetchGit_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null) return;
+        try
+        {
+            var result = await _gitRepository.FetchAsync();
+            GitStatusText.Text = "Fetched all remotes and pruned stale remote-tracking branches.";
+            BuildOutputText.Text = result.StandardOutput + result.StandardError;
+            await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Fetch failed · {ex.Message}"; }
+    }
+
+    private async void SetGitUpstream_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null) return;
+        var value = GitUpstreamInput.Text?.Trim();
+        var separator = value?.IndexOf('/');
+        if (string.IsNullOrWhiteSpace(value) || separator is null or <= 0 || separator >= value.Length - 1)
+        {
+            GitStatusText.Text = "Enter an upstream as remote/branch, for example origin/main.";
+            return;
+        }
+        try
+        {
+            await _gitRepository.SetUpstreamAsync(value[..separator.Value], value[(separator.Value + 1)..]);
+            GitStatusText.Text = $"Upstream set to '{value}'.";
+            await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Could not set upstream · {ex.Message}"; }
+    }
+
 
     private async void CreateGitBranch_Click(object? sender, RoutedEventArgs e)
     {
