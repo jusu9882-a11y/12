@@ -1,0 +1,39 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="_12.Desktop.MainWindow" Title="12 — Native Development IDE" Width="1440" Height="900" MinWidth="1000" MinHeight="650" Background="#10141D">
+  <Grid RowDefinitions="Auto,* ,Auto" ColumnDefinitions="220,*,300">
+    <Border Grid.Row="0" Grid.ColumnSpan="3" Background="#171E2A" Padding="18,12" BorderBrush="#2A3547" BorderThickness="0,0,0,1">
+      <DockPanel LastChildFill="True">
+        <StackPanel Orientation="Horizontal" Spacing="12" DockPanel.Dock="Left">
+          <Border Background="#526BFF" CornerRadius="9" Padding="10,5"><TextBlock Text="12" FontSize="22" FontWeight="Bold" Foreground="White"/></Border>
+          <TextBlock Text="WORKSPACE" VerticalAlignment="Center" Foreground="#9AAAC2" FontSize="11" FontWeight="Bold"/>
+          <TextBlock Text="No project open" VerticalAlignment="Center" Foreground="White" FontSize="13"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+          <Button Content="Open Project" Click="OpenProject_Click"/><Button Content="Build" IsEnabled="False"/><Button Content="Run" IsEnabled="False"/><Button Content="Stop" IsEnabled="False"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="1" Grid.Column="0" Background="#151B26" BorderBrush="#2A3547" BorderThickness="0,0,1,0" Padding="12">
+      <StackPanel Spacing="8">
+        <TextBlock Text="EXPLORER" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="4,4,0,12"/>
+        <Button Content="Projects" HorizontalContentAlignment="Left"/><Button Content="Workspace" HorizontalContentAlignment="Left"/><Button Content="Search" HorizontalContentAlignment="Left"/><Button Content="Source Control" HorizontalContentAlignment="Left"/><Button Content="Build" HorizontalContentAlignment="Left"/><Button Content="Devices" HorizontalContentAlignment="Left"/>
+        <Border Height="1" Background="#2A3547" Margin="0,10"/>
+        <TextBlock Text="PROJECT TARGETS" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="4"/>
+        <TextBlock Text="Android Native" Foreground="#D7E0EF" Margin="8,4"/><TextBlock Text="Unreal Engine" Foreground="#D7E0EF" Margin="8,4"/><TextBlock Text="Unity" Foreground="#D7E0EF" Margin="8,4"/>
+        <TextBlock Text="Toolchains are detected from the host machine. No engine is bundled." Foreground="#7E8DA4" TextWrapping="Wrap" FontSize="11" Margin="4,18,4,0"/>
+      </StackPanel>
+    </Border>
+    <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*,Auto">
+      <Border Background="#171E2A" Padding="14,9"><TextBlock Text="Welcome to 12" Foreground="White" FontWeight="SemiBold"/></Border>
+      <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="520">
+        <TextBlock Text="One workspace. Three native ecosystems." FontSize="25" FontWeight="SemiBold" Foreground="White" TextAlignment="Center" TextWrapping="Wrap"/>
+        <TextBlock Text="12 orchestrates the tools you already use. Your Android, Unreal and Unity project files and build systems remain untouched." Foreground="#AAB8CC" FontSize="14" TextAlignment="Center" TextWrapping="Wrap"/>
+        <Button Content="Open an existing project" HorizontalAlignment="Center" Padding="22,10" Click="OpenProject_Click"/>
+      </StackPanel>
+      <Border Grid.Row="2" Background="#171E2A" Padding="12"><TextBlock x:Name="StatusText" Text="Ready · No workspace loaded" Foreground="#9AAAC2" FontSize="11"/></Border>
+    </Grid>
+    <Border Grid.Row="1" Grid.Column="2" Background="#151B26" BorderBrush="#2A3547" BorderThickness="1,0,0,0" Padding="14">
+      <StackPanel Spacing="12"><TextBlock Text="PROJECT INSPECTOR" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold"/><TextBlock Text="No project selected" Foreground="White" FontSize="15"/><TextBlock Text="Open a project folder to inspect its native structure and create a 12.project.json workspace configuration." Foreground="#9AAAC2" TextWrapping="Wrap" FontSize="12"/></StackPanel>
+    </Border>
+    <Border Grid.Row="2" Grid.ColumnSpan="3" Background="#171E2A" Padding="12,8" BorderBrush="#2A3547" BorderThickness="0,1,0,0"><DockPanel><TextBlock Text="12" Foreground="#8FA0BA"/><TextBlock Text="  ·  Native toolchain orchestration" Foreground="#7E8DA4"/><TextBlock Text=".NET 8  ·  Avalonia" DockPanel.Dock="Right" Foreground="#7E8DA4"/></DockPanel></Border>
+  </Grid>
+</Window>
