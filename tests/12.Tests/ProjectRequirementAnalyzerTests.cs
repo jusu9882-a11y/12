@@ -120,7 +120,7 @@ public sealed class ProjectRequirementAnalyzerTests
         {
             Directory.CreateDirectory(Path.Combine(root, "app"));
             Directory.CreateDirectory(Path.Combine(root, "build"));
-            File.WriteAllText(Path.Combine(root, "app", "build.gradle.kts"), "plugins { id(\\"com.android.application\\") }");
+            File.WriteAllText(Path.Combine(root, "app", "build.gradle.kts"), "plugins { id(\"com.android.application\") }");
             File.WriteAllText(Path.Combine(root, "build", "generated.gradle"), "generated");
             var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
             Assert.True(checks.Single(check => check.Name == "Gradle build scripts").Available);
