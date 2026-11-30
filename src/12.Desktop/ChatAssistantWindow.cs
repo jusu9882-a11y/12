@@ -37,7 +37,7 @@ public sealed class ChatAssistantWindow : Window
         MinWidth = 680;
         MinHeight = 620;
         Background = Brush.Parse("#10141D");
-        _filePath.Text = activeFile is null ? "" : _workspace.GetRelativePath(activeFile);
+        _filePath.Text = activeFile ?? "";
         _load.Click += async (_, _) => await LoadFileAsync();
         _send.Click += async (_, _) => await SendAsync();
         _apply.Click += async (_, _) => await ApplyCodeAsync();
