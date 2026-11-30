@@ -50,15 +50,24 @@ public sealed class LanguageServerManager : IAsyncDisposable
                 client.StandardErrorReceived += line => ServerOutput?.Invoke(languageId, line);
                 client.TransportError += (_, error) => ServerError?.Invoke(languageId, error);
                 _clients[languageId] = client;
-                var rootUri = new Uri(_root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar).AbsoluteUri;
-                await client.SendRequestAsync("initialize", new JsonObject
+                try
                 {
-                    ["processId"] = Environment.ProcessId,
-                    ["rootUri"] = rootUri,
-                    ["capabilities"] = new JsonObject(),
-                    ["workspaceFolders"] = new JsonArray(new JsonObject { ["uri"] = rootUri, ["name"] = Path.GetFileName(_root) })
-                }, cancellationToken).ConfigureAwait(false);
-                await client.NotifyAsync("initialized", new JsonObject(), cancellationToken).ConfigureAwait(false);
+                    var rootUri = new Uri(_root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar).AbsoluteUri;
+                    await client.SendRequestAsync("initialize", new JsonObject
+                    {
+                        ["processId"] = Environment.ProcessId,
+                        ["rootUri"] = rootUri,
+                        ["capabilities"] = new JsonObject(),
+                        ["workspaceFolders"] = new JsonArray(new JsonObject { ["uri"] = rootUri, ["name"] = Path.GetFileName(_root) })
+                    }, cancellationToken).ConfigureAwait(false);
+                    await client.NotifyAsync("initialized", new JsonObject(), cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    _clients.Remove(languageId);
+                    await client.DisposeAsync().ConfigureAwait(false);
+                    throw;
+                }
             }
 
             await client.OpenDocumentAsync(uri, languageId, 1, text, cancellationToken).ConfigureAwait(false);
@@ -119,7 +128,6 @@ public sealed class LanguageServerManager : IAsyncDisposable
         finally
         {
             _gate.Release();
-            _gate.Dispose();
         }
     }
 }
