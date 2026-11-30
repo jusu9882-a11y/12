@@ -140,7 +140,7 @@ public sealed class GitRepositoryService
 
     public async Task SetUpstreamAsync(string remote, string branch, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(remote) || remote.Any(char.IsWhiteSpace) || remote.StartsWith('-', StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(remote) || remote.Any(char.IsWhiteSpace) || remote.StartsWith("-", StringComparison.Ordinal))
             throw new ArgumentException("Remote name is invalid.", nameof(remote));
         await ValidateBranchName(branch, cancellationToken);
         var remotes = await GetRemotesAsync(cancellationToken);
