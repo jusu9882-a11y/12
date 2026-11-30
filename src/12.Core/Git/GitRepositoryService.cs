@@ -86,6 +86,23 @@ public sealed class GitRepositoryService
         return result;
     }
 
+    public async Task<GitCommandResult> PullAsync(CancellationToken cancellationToken = default)
+    {
+        var status = await GetStatusAsync(cancellationToken);
+        if (!status.IsClean)
+            throw new InvalidOperationException("Pull is blocked while the working tree has staged or unstaged changes. Commit or discard them first.");
+        var result = await RunAsync(["pull", "--ff-only"], cancellationToken);
+        EnsureSuccess(result, "Git pull failed");
+        return result;
+    }
+
+    public async Task<GitCommandResult> PushAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await RunAsync(["push"], cancellationToken);
+        EnsureSuccess(result, "Git push failed");
+        return result;
+    }
+
     private string ValidateRelativePath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -109,6 +126,7 @@ public sealed class GitRepositoryService
         };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        start.Environment["GCM_INTERACTIVE"] = "Never";
         start.Environment["GIT_PAGER"] = "cat";
         start.Environment["GIT_CONFIG_NOSYSTEM"] = "0";
 
