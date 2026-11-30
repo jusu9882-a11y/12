@@ -327,7 +327,8 @@ public static class ProjectRequirementAnalyzer
         var assets = Directory.Exists(Path.Combine(root, "Assets"));
         var settingsPath = Path.Combine(root, "ProjectSettings");
         var settings = Directory.Exists(settingsPath);
-        var manifest = File.Exists(Path.Combine(root, "Packages", "manifest.json"));
+        var manifestPath = Path.Combine(root, "Packages", "manifest.json");
+        var (manifestAvailable, manifestDetail) = ValidateUnityPackageManifest(manifestPath);
         var versionPath = Path.Combine(settingsPath, "ProjectVersion.txt");
         var versionText = File.Exists(versionPath) ? File.ReadAllText(versionPath) : null;
         var versionMatch = versionText is null ? null : Regex.Match(versionText,
@@ -340,7 +341,7 @@ public static class ProjectRequirementAnalyzer
         [
             new("Unity Assets directory", assets, true, assets ? "Assets directory found." : "Required Assets directory is missing."),
             new("Unity ProjectSettings directory", settings, true, settings ? "ProjectSettings directory found." : "Required ProjectSettings directory is missing."),
-            new("Unity package manifest", manifest, true, manifest ? "Packages/manifest.json found." : "Required Packages/manifest.json is missing."),
+            new("Unity package manifest", manifestAvailable, true, manifestDetail),
             new("Unity editor version", versionAvailable, false,
                 version is null ? !File.Exists(versionPath) ? "ProjectSettings/ProjectVersion.txt is missing; the project Editor version cannot be determined."
                     : "ProjectVersion.txt does not contain a recognized m_EditorVersion value."
@@ -351,6 +352,41 @@ public static class ProjectRequirementAnalyzer
         ];
     }
 
+
+    private static (bool Available, string Detail) ValidateUnityPackageManifest(string path)
+    {
+        if (!File.Exists(path))
+            return (false, "Required Packages/manifest.json is missing.");
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            var root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                return (false, "Packages/manifest.json must contain a JSON object.");
+            if (!root.TryGetProperty("dependencies", out var dependencies)
+                || dependencies.ValueKind != JsonValueKind.Object)
+                return (false, "Packages/manifest.json must contain a dependencies object.");
+            foreach (var dependency in dependencies.EnumerateObject())
+            {
+                if (dependency.Value.ValueKind != JsonValueKind.String)
+                    return (false, $"Package dependency '{dependency.Name}' must have a string version or source.");
+            }
+            return (true, $"Packages/manifest.json is valid and declares {dependencies.EnumerateObject().Count()} package dependencies.");
+        }
+        catch (JsonException ex)
+        {
+            return (false, $"Packages/manifest.json contains invalid JSON: {ex.Message}");
+        }
+        catch (IOException ex)
+        {
+            return (false, $"Could not read Packages/manifest.json: {ex.Message}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return (false, $"Could not read Packages/manifest.json: {ex.Message}");
+        }
+    }
 
     private static string? FindUnityInstallationVersion(string? editorPath)
     {
