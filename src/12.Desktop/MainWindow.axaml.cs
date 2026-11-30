@@ -3,6 +3,7 @@ using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Threading;
 using _12.Core.Terminal;
+using _12.Core.LanguageServer;
 using Avalonia.Platform.Storage;
 using _12.Core.Adapters;
 using _12.Core.Processes;
@@ -32,6 +33,7 @@ public sealed partial class MainWindow : Window
         public bool IsDirty { get; set; }
     }
     private readonly TerminalSession _terminal = new();
+    private LanguageServerManager? _languageServers;
 
     public MainWindow()
 {
@@ -39,7 +41,11 @@ public sealed partial class MainWindow : Window
     EditorText.TextChanged += EditorText_TextChanged;
     _terminal.OutputReceived += (stream, line) => Dispatcher.UIThread.Post(() =>
         TerminalOutputText.Text += $"[{stream}] {line}{Environment.NewLine}");
-    Closed += async (_, _) => await _terminal.DisposeAsync();
+    Closed += async (_, _) =>
+    {
+        if (_languageServers is not null) await _languageServers.DisposeAsync();
+        await _terminal.DisposeAsync();
+    };
 }
 
     private async void OpenProject_Click(object? sender, RoutedEventArgs e)
@@ -67,6 +73,18 @@ public sealed partial class MainWindow : Window
                 configuration = new ProjectConfiguration { Project = new ProjectMetadata { Name = Path.GetFileName(projectRoot), Target = type, Root = "." } };
                 await configuration.SaveAsync(configPath);
             }
+            if (_languageServers is not null) await _languageServers.DisposeAsync();
+            _languageServers = new LanguageServerManager(projectRoot, configuration.LanguageServers);
+            _languageServers.ServerError += (language, error) => Dispatcher.UIThread.Post(() => StatusText.Text = $"{language} language server error · {error.Message}");
+            _languageServers.ServerOutput += (language, line) => Dispatcher.UIThread.Post(() => StatusText.Text = $"[{language}] {line}");
+            _languageServers.NotificationReceived += (language, notification) => Dispatcher.UIThread.Post(() =>
+            {
+                if (notification?["method"]?.GetValue<string>() == "textDocument/publishDiagnostics")
+                {
+                    var count = notification["params"]?["diagnostics"]?.AsArray().Count ?? 0;
+                    StatusText.Text = $"{language} · {count} diagnostic(s)";
+                }
+            });
             _activeProject = new ProjectContext(projectRoot, configuration);
             _workspaceFiles = new WorkspaceFileService(projectRoot);
             _currentDirectory = ".";
@@ -151,6 +169,8 @@ public sealed partial class MainWindow : Window
                 _documents.Add(relativePath, document);
             }
             ActivateDocument(document);
+            if (_languageServers is not null)
+                await _languageServers.OpenDocumentAsync(Path.Combine(_workspaceFiles.Root, relativePath), document.Text);
         }
         catch (Exception ex) { StatusText.Text = $"Could not open file · {ex.Message}"; }
     }
@@ -172,11 +192,13 @@ public sealed partial class MainWindow : Window
         StatusText.Text = $"Opened · {document.Path}";
     }
 
-    private void EditorText_TextChanged(object? sender, TextChangedEventArgs e)
+    private async void EditorText_TextChanged(object? sender, TextChangedEventArgs e)
     {
         if (_loadingEditor || _activeDocument is null) return;
         _activeDocument.Text = EditorText.Text ?? string.Empty;
         _activeDocument.IsDirty = true;
+        if (_workspaceFiles is not null && _languageServers is not null)
+            await _languageServers.ChangeDocumentAsync(Path.Combine(_workspaceFiles.Root, _activeDocument.Path), _activeDocument.Text);
         EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
         StatusText.Text = $"Unsaved changes · {_activeDocument.Path}";
         RenderEditorTabs();
@@ -211,6 +233,8 @@ public sealed partial class MainWindow : Window
             StatusText.Text = $"Cannot close {document.Path} · save its unsaved changes first.";
             return;
         }
+        if (_workspaceFiles is not null && _languageServers is not null)
+            _ = _languageServers.CloseDocumentAsync(Path.Combine(_workspaceFiles.Root, document.Path));
         _documents.Remove(document.Path);
         if (ReferenceEquals(document, _activeDocument))
         {
