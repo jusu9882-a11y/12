@@ -25,3 +25,20 @@ jobs:
         run: dotnet build 12.sln --configuration Release --no-restore
       - name: Test
         run: dotnet test 12.sln --configuration Release --no-build
+
+  legacy-windows-build:
+    name: Legacy Windows compatibility build (.NET 6)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            6.0.x
+            8.0.x
+      - name: Restore legacy target
+        run: dotnet restore 12.sln -p:LegacyWindowsBuild=true
+      - name: Build legacy target
+        run: dotnet build 12.sln --configuration Release --no-restore -p:LegacyWindowsBuild=true
+      - name: Test legacy target
+        run: dotnet test 12.sln --configuration Release --no-build -p:LegacyWindowsBuild=true
