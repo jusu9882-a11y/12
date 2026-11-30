@@ -22,6 +22,18 @@ public sealed class ProjectConfigurationValidatorTests
     }
 
     [Fact]
+    public void ReportsNullProjectAndBuildProfilesWithoutThrowing()
+    {
+        var configuration = System.Text.Json.JsonSerializer.Deserialize<ProjectConfiguration>(
+            "{\\"version\\":1,\\"project\\":null,\\"buildProfiles\\":null}")!;
+        var result = ProjectConfigurationValidator.Validate(configuration, Path.Combine(Path.GetTempPath(), "12.project.json"));
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, issue => issue.Code == "missing-project");
+        Assert.Contains(result.Errors, issue => issue.Code == "missing-build-profiles");
+    }
+
+    [Fact]
     public void RejectsUnsupportedTarget()
     {
         var configuration = new ProjectConfiguration { Project = new ProjectMetadata { Name = "Sample", Target = "other" } };
