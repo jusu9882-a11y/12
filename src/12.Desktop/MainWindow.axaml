@@ -34,7 +34,7 @@
         </Grid>
         <Grid Grid.Column="1" RowDefinitions="Auto,*">
           <TextBlock Text="BUILD OUTPUT" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="8,6"/>
-          <TextBox x:Name="BuildOutputText" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#C8D4E6" FontFamily="Cascadia Code,Consolas,monospace" FontSize="11"/>
+          <TextBox x:Name="BuildOutputText" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#C8D4E6" FontFamily="Cascadia Code,Consolas,monospace" FontSize="11"/>
         </Grid>
       </Grid>
     </Grid>
