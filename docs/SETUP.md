@@ -2,8 +2,8 @@
 
 ## Desktop prerequisites
 
-- .NET 8 SDK
-- Windows 10/11, a supported Linux desktop, or macOS
+- .NET 10 SDK
+- Windows 10 version 21H2 or later (Enterprise/LTSC recommended), Windows 11, or a supported Linux desktop
 - Git 2.x on PATH for source-control integration
 - Network access for the first NuGet restore
 
