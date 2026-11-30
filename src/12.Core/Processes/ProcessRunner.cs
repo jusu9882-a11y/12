@@ -7,6 +7,20 @@ public sealed record ProcessResult(int ExitCode, TimeSpan Duration);
 
 public sealed class ProcessRunner
 {
+    private sealed class InlineProgress(Action<Adapters.BuildOutput> callback) : IProgress<Adapters.BuildOutput>
+    {
+        public void Report(Adapters.BuildOutput value) => callback(value);
+    }
+
+    public async Task<(ProcessResult Result, string StandardOutput, string StandardError)> RunCaptureAsync(ProcessSpec spec, CancellationToken cancellationToken)
+    {
+        var stdout = new System.Text.StringBuilder();
+        var stderr = new System.Text.StringBuilder();
+        var progress = new InlineProgress(item => { if (item.Stream == "stdout") stdout.AppendLine(item.Text); else stderr.AppendLine(item.Text); });
+        var result = await RunAsync(spec, progress, cancellationToken);
+        return (result, stdout.ToString(), stderr.ToString());
+    }
+
     public async Task<ProcessResult> RunAsync(ProcessSpec spec, IProgress<Adapters.BuildOutput>? output, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(spec);
