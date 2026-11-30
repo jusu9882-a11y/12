@@ -1,6 +1,6 @@
 namespace _12.Core.Projects;
 
-public sealed record ToolchainCheck(string Name, bool Available, string? ResolvedPath, string Detail);
+public sealed record ToolchainCheck(string Name, bool Available, string? ResolvedPath, string Detail, bool Required = true);
 
 public static class ToolchainDetector
 {
@@ -44,7 +44,7 @@ public static class ToolchainDetector
             new("Android SDK", !string.IsNullOrWhiteSpace(sdk) && Directory.Exists(sdk), sdk,
                 !string.IsNullOrWhiteSpace(sdk) && Directory.Exists(sdk) ? "SDK directory found." : "Set toolchains.android.sdkPath or ANDROID_HOME / ANDROID_SDK_ROOT."),
             new("ADB", IsFile(adb), adb,
-                IsFile(adb) ? "Android Debug Bridge executable found." : "Install Android SDK Platform-Tools or configure toolchains.android.adbPath."),
+                IsFile(adb) ? "Android Debug Bridge executable found." : "Install Android SDK Platform-Tools or configure toolchains.android.adbPath. Required for device discovery and deployment, not compilation.", Required: false),
             new("Java", IsFile(java), java,
                 IsFile(java) ? "Java executable found." : "Install a JDK and configure toolchains.android.javaHome or JAVA_HOME."),
             new("Unreal Engine", !string.IsNullOrWhiteSpace(engine) && Directory.Exists(engine), engine,
@@ -52,10 +52,22 @@ public static class ToolchainDetector
             new("UnrealBuildTool", IsFile(ubt), ubt,
                 IsFile(ubt) ? "Build tool found." : "Configure toolchains.unreal.unrealBuildToolPath or verify the engine installation."),
             new("RunUAT", IsFile(uat), uat,
-                IsFile(uat) ? "Automation Tool launcher found." : "Configure toolchains.unreal.runUATPath or verify the engine installation."),
+                IsFile(uat) ? "Automation Tool launcher found." : "Configure toolchains.unreal.runUATPath or verify the engine installation. Required for packaging workflows.", Required: false),
             new("Unity Editor", IsFile(unity), unity,
                 IsFile(unity) ? "Unity Editor executable found." : "Configure toolchains.unity.editorPath or UNITY_EDITOR.")
         ];
+    }
+
+    public static IReadOnlyList<ToolchainCheck> Detect(ProjectConfiguration configuration, string? target)
+    {
+        var checks = Detect(configuration);
+        return target?.Trim().ToLowerInvariant() switch
+        {
+            "android-native" => checks.Where(check => check.Name is "Android SDK" or "ADB" or "Java").ToArray(),
+            "unreal" => checks.Where(check => check.Name is "Unreal Engine" or "UnrealBuildTool" or "RunUAT").ToArray(),
+            "unity" => checks.Where(check => check.Name == "Unity Editor").ToArray(),
+            _ => checks
+        };
     }
 
     private static string? ConfiguredOrEnvironment(string? configured, params string[] environmentNames)
