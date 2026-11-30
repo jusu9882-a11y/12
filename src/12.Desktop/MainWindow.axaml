@@ -101,6 +101,6 @@
         </StackPanel>
       </ScrollViewer>
     </Border>
-    <Border Grid.Row="2" Grid.ColumnSpan="3" Background="#171E2A" Padding="12,8" BorderBrush="#2A3547" BorderThickness="0,1,0,0"><DockPanel><TextBlock Text="12" Foreground="#8FA0BA"/><TextBlock Text="  ·  Native toolchain orchestration" Foreground="#7E8DA4"/><TextBlock Text=".NET 8  ·  Avalonia" DockPanel.Dock="Right" Foreground="#7E8DA4"/><TextBlock x:Name="StatusText" Text="Ready · No workspace loaded" Foreground="#9AAAC2" FontSize="11" DockPanel.Dock="Right" Margin="0,0,24,0"/></DockPanel></Border>
+    <Border Grid.Row="2" Grid.ColumnSpan="3" Background="#171E2A" Padding="12,8" BorderBrush="#2A3547" BorderThickness="0,1,0,0"><DockPanel><TextBlock Text="12" Foreground="#8FA0BA"/><TextBlock Text="  ·  Native toolchain orchestration" Foreground="#7E8DA4"/><TextBlock Text=".NET 10  ·  Avalonia" DockPanel.Dock="Right" Foreground="#7E8DA4"/><TextBlock x:Name="StatusText" Text="Ready · No workspace loaded" Foreground="#9AAAC2" FontSize="11" DockPanel.Dock="Right" Margin="0,0,24,0"/></DockPanel></Border>
   </Grid>
 </Window>
