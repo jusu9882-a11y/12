@@ -391,7 +391,7 @@ public static class ProjectRequirementAnalyzer
         {
             try
             {
-                var match = Regex.Match(File.ReadAllText(file), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                var match = Regex.Match(RemoveGradleComments(File.ReadAllText(file)), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (match.Success && int.TryParse(match.Groups[1].Value, out var value)) return value;
             }
             catch (IOException) { }
