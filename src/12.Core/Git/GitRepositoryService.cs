@@ -20,7 +20,7 @@ public sealed class GitRepositoryService
 
     public GitRepositoryService(string root)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        if (string.IsNullOrWhiteSpace(root)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(root));
         _root = Path.GetFullPath(root);
         if (!Directory.Exists(_root)) throw new DirectoryNotFoundException(_root);
     }
@@ -80,7 +80,7 @@ public sealed class GitRepositoryService
 
     public async Task<GitCommandResult> CommitAsync(string message, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        if (string.IsNullOrWhiteSpace(message)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(message));
         var result = await RunAsync(["commit", "-m", message], cancellationToken);
         if (!result.Success) EnsureSuccess(result, "Git commit failed");
         return result;
@@ -105,7 +105,7 @@ public sealed class GitRepositoryService
 
     private string ValidateRelativePath(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(path));
         if (Path.IsPathRooted(path)) throw new ArgumentException("Git paths must be workspace-relative.", nameof(path));
         var normalized = path.Replace('\\', '/');
         if (normalized.Split('/').Any(part => part == ".."))
@@ -141,8 +141,8 @@ public sealed class GitRepositoryService
             throw new InvalidOperationException("Git was not found. Install Git and ensure it is on PATH.", ex);
         }
 
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+        var stdoutTask = process.StandardOutput.ReadToEndAsync().WaitAsync(cancellationToken);
+        var stderrTask = process.StandardError.ReadToEndAsync().WaitAsync(cancellationToken);
         try
         {
             await process.WaitForExitAsync(cancellationToken);
