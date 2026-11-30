@@ -1063,8 +1063,9 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            _logcatTask = _logcatService.StreamAsync(GetAndroidAdbExecutable(), deviceId, progress, cancellation.Token, filter);
-            var result = await _logcatTask;
+            var streamTask = _logcatService.StreamAsync(GetAndroidAdbExecutable(), deviceId, progress, cancellation.Token, filter);
+            _logcatTask = streamTask;
+            var result = await streamTask;
             if (!cancellation.IsCancellationRequested && result.ExitCode != 0)
                 LogcatOutputText.Text += $"[system] adb logcat exited with code {result.ExitCode}.{Environment.NewLine}";
         }
