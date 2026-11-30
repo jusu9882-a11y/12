@@ -13,7 +13,7 @@
 - Integrated interactive terminal with streamed output and process-tree cancellation.
 - Git source-control panel: real repository detection, branch and working-tree status, selected-file diff, explicit per-file staging, commits of staged changes, push, and fast-forward-only pull. Pull is blocked when the working tree is dirty or editor tabs are open. Git commands use argument lists rather than shell interpolation.
 - Android, Unreal, and Unity project discovery and adapter registry.
-- Android adapter: Gradle Wrapper builds, ADB device discovery, APK installation, artifact discovery, and Logcat service.
+- Android adapter and inspector: Gradle Wrapper builds, configured ADB device discovery, selectable authorized devices, installation of the latest APK built in the current IDE session, and live cancellable Logcat streaming with an optional ADB filter expression.
 - Unreal adapter: UnrealBuildTool compilation and RunUAT BuildCookRun packaging entry point.
 - Unity adapter: Unity batch-mode builds using Unity's BuildPipeline; the integration script is installed without overwriting an existing project file.
 - Process execution with streamed stdout/stderr, captured output, and cancellation.
@@ -44,6 +44,6 @@ dotnet run --project src/12.Desktop/12.Desktop.csproj
 
 12 is an active implementation, not yet a completed production IDE. It has not yet completed end-to-end runtime testing across all three desktop operating systems and native engine toolchains. CI build/test results are tracked in [GitHub Actions](https://github.com/jusu9882-a11y/12/actions).
 
-The editor's advanced language features depend on the capabilities of the separately installed and configured language server. No language-server binaries are bundled. Git supports local inspection, diff, staging, commit, push, and fast-forward-only pull; branch management is future work. The Android deployment path is implemented through ADB; Unreal and Unity deployment still require target-specific deployment work. Device discovery and Logcat services exist, but the full device/Logcat UI is not complete. Each engine integration requires its corresponding SDK or editor installation and still needs real-world integration testing.
+The editor's advanced language features depend on the capabilities of the separately installed and configured language server. No language-server binaries are bundled. Git supports local inspection, diff, staging, commit, push, and fast-forward-only pull; branch management is future work. The Android deployment path is implemented through ADB for APK artifacts built in the current IDE session; App Bundles (.aab) cannot be installed directly with `adb install`. The inspector now provides device selection, APK installation, and cancellable Logcat streaming. ADB authorization and physical-device behavior still require end-to-end testing on a host with the Android SDK and a connected device. Unreal and Unity deployment still require target-specific deployment work. Each engine integration requires its corresponding SDK or editor installation and still needs real-world integration testing.
 
 **One workspace. Three native development ecosystems. Zero engine rewrites.**
