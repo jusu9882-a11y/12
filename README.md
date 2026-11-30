@@ -13,6 +13,7 @@
 - Integrated interactive terminal with streamed output and process-tree cancellation.
 - Git source-control panel: real repository detection, branch and working-tree status, selected-file diff, explicit per-file staging, commits of staged changes, push, and fast-forward-only pull. Pull is blocked when the working tree is dirty or editor tabs are open. Git commands use argument lists rather than shell interpolation.
 - Android, Unreal, and Unity project discovery and adapter registry.
+- Native toolchain detector in the project inspector: checks configured/environment Android SDK, ADB, Java, Unreal Engine, UnrealBuildTool, RunUAT, and Unity Editor paths without changing machine configuration.
 - Android adapter and inspector: Gradle Wrapper builds, configured ADB device discovery, selectable authorized devices, installation of the latest APK built in the current IDE session, and live cancellable Logcat streaming with an optional ADB filter expression.
 - Unreal adapter: UnrealBuildTool compilation and RunUAT BuildCookRun packaging entry point.
 - Unity adapter: Unity batch-mode builds using Unity's BuildPipeline; the integration script is installed without overwriting an existing project file.
