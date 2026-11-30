@@ -77,7 +77,7 @@ public sealed class GitRepositoryService
     public async Task StageAsync(string relativePath, CancellationToken cancellationToken = default)
     {
         var path = ValidateRelativePath(relativePath);
-        var result = await RunAsync(["add", "--", path], cancellationToken);
+        var result = await RunAsync(["add", "--", $":(literal){path}"], cancellationToken);
         EnsureSuccess(result, $"Could not stage '{path}'");
     }
 
@@ -176,9 +176,17 @@ public sealed class GitRepositoryService
         var rootPrefix = _root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!fullPath.StartsWith(rootPrefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             throw new InvalidOperationException("The conflict path resolves outside the workspace.");
+        var current = _root;
+        foreach (var segment in path.Split('/'))
+        {
+            current = Path.Combine(current, segment);
+            if ((File.Exists(current) || Directory.Exists(current)) &&
+                (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("Conflict resolution refuses to write through symbolic links or reparse points.");
+        }
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         await File.WriteAllTextAsync(fullPath, content, new System.Text.UTF8Encoding(false), cancellationToken);
-        var stage = await RunAsync(["add", "--", path], cancellationToken);
+        var stage = await RunAsync(["add", "--", $":(literal){path}"], cancellationToken);
         EnsureSuccess(stage, $"Could not stage resolution for '{path}'");
     }
 
