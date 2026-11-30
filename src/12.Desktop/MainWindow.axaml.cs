@@ -723,6 +723,46 @@ public sealed partial class MainWindow : Window
 
 
 
+    private async void PullGit_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null)
+        {
+            GitStatusText.Text = "Open a Git repository first.";
+            return;
+        }
+        if (_documents.Count > 0)
+        {
+            GitStatusText.Text = "Close all editor tabs before pulling so open files cannot become stale.";
+            return;
+        }
+        try
+        {
+            var result = await _gitRepository.PullAsync();
+            BuildOutputText.Text = result.StandardOutput + result.StandardError;
+            StatusText.Text = "Git pull completed (fast-forward only).";
+            await RefreshExplorerAsync();
+            await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Pull failed · {ex.Message}"; }
+    }
+
+    private async void PushGit_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null)
+        {
+            GitStatusText.Text = "Open a Git repository first.";
+            return;
+        }
+        try
+        {
+            var result = await _gitRepository.PushAsync();
+            BuildOutputText.Text = result.StandardOutput + result.StandardError;
+            StatusText.Text = "Git push completed.";
+            await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Push failed · {ex.Message}"; }
+    }
+
     private async Task RefreshGitAsync()
     {
         GitChangesItems.Children.Clear();
