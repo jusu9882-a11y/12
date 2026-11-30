@@ -20,7 +20,7 @@ public sealed class WorkspaceFileService
 
     public WorkspaceFileService(string projectRoot)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);
+        if (string.IsNullOrWhiteSpace(projectRoot)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(projectRoot));
         _root = Path.GetFullPath(projectRoot);
         if (!Directory.Exists(_root))
             throw new DirectoryNotFoundException($"Workspace directory does not exist: {_root}");
@@ -79,7 +79,7 @@ public sealed class WorkspaceFileService
 
     private string ResolvePath(string relativePath)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
+        if (string.IsNullOrWhiteSpace(relativePath)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(relativePath));
         if (Path.IsPathRooted(relativePath))
             throw new UnauthorizedAccessException("Workspace paths must be relative.");
 
