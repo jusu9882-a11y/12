@@ -55,12 +55,11 @@ public sealed class AndroidAdapter(ProcessRunner runner) : IProjectAdapter
 
     public async Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(CancellationToken cancellationToken)
     {
-        var adb = Environment.GetEnvironmentVariable("ADB") ?? (OperatingSystem.IsWindows() ? "adb.exe" : "adb");
-        var result = await runner.RunAsync(new ProcessSpec(adb, ["devices", "-l"], Environment.CurrentDirectory), null, cancellationToken);
-        var devices = new List<DeviceInfo>();
-        // Query output is intentionally captured separately by the adapter's output pump in the UI service.
-        if (result.ExitCode != 0) return devices;
-        return devices;
+        var configured = Environment.GetEnvironmentVariable("ADB");
+        var adb = !string.IsNullOrWhiteSpace(configured) ? configured : (OperatingSystem.IsWindows() ? "adb.exe" : "adb");
+        var capture = await runner.RunCaptureAsync(new ProcessSpec(adb, ["devices", "-l"], Environment.CurrentDirectory), cancellationToken);
+        if (capture.Result.ExitCode != 0) throw new InvalidOperationException($"ADB devices failed with exit code {capture.Result.ExitCode}: {capture.StandardError}");
+        return ParseDevices(capture.StandardOutput);
     }
 
     public async Task CleanAsync(ProjectContext context, CancellationToken cancellationToken)
