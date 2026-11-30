@@ -28,7 +28,7 @@
       "additionalProperties": false
     },
     "buildProfiles": { "type": "object", "additionalProperties": { "$ref": "#/$defs/buildProfile" } },
-    "deployment": {
+    "languageServers": { "type": "object", "additionalProperties": { "$ref": "#/$defs/languageServer" } },\n    "deployment": {
       "type": "object",
       "properties": { "defaultDevice": { "type": "string" }, "autoDeploy": { "type": "boolean" } },
       "additionalProperties": false
@@ -38,7 +38,7 @@
     "android": { "type": "object", "properties": { "sdkPath": { "type": "string" }, "ndkPath": { "type": "string" }, "javaHome": { "type": "string" }, "gradlePath": { "type": "string" }, "adbPath": { "type": "string" } }, "additionalProperties": false },
     "unreal": { "type": "object", "properties": { "enginePath": { "type": "string" }, "unrealBuildToolPath": { "type": "string" }, "runUATPath": { "type": "string" } }, "additionalProperties": false },
     "unity": { "type": "object", "properties": { "editorPath": { "type": "string" } }, "additionalProperties": false },
-    "buildProfile": { "type": "object", "properties": { "configuration": { "type": "string" }, "platform": { "type": "string" }, "arguments": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false }
+    "buildProfile": { "type": "object", "properties": { "configuration": { "type": "string" }, "platform": { "type": "string" }, "arguments": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false },\n    "languageServer": { "type": "object", "required": ["command"], "properties": { "command": { "type": "string", "minLength": 1 }, "arguments": { "type": "array", "items": { "type": "string" } }, "environment": { "type": "object", "additionalProperties": { "type": "string" } } }, "additionalProperties": false }
   },
   "additionalProperties": false
 }
