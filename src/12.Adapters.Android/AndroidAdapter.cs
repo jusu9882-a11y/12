@@ -33,7 +33,7 @@ public sealed class AndroidAdapter(ProcessRunner runner) : IProjectAdapter
         try
         {
             var result = await runner.RunAsync(new ProcessSpec(wrapper, args, root), output, cancellationToken);
-            var artifacts = Directory.Exists(root) ? Directory.GetFiles(root, "*.*", SearchOption.AllDirectories).Where(path => path.Contains(Path.Combine("build", "outputs"), StringComparison.OrdinalIgnoreCase) && (Path.GetExtension(path).Equals(".apk", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".aab", StringComparison.OrdinalIgnoreCase))).OrderByDescending(File.GetLastWriteTimeUtc).ToArray() : [];
+            var artifacts = Directory.Exists(root) ? Directory.GetFiles(root, "*.*", SearchOption.AllDirectories).Where(path => path.Contains(Path.Combine("build", "outputs"), StringComparison.OrdinalIgnoreCase) && (Path.GetExtension(path).Equals(".apk", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(path).Equals(".aab", StringComparison.OrdinalIgnoreCase))).OrderByDescending(File.GetLastWriteTimeUtc).ToArray() : Array.Empty<string>();
             var artifact = artifacts.FirstOrDefault();
             return new(result.ExitCode == 0, result.ExitCode, artifact, result.Duration, result.ExitCode == 0 ? null : "Gradle build failed; inspect build output.");
         }
