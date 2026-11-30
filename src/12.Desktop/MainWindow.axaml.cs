@@ -256,7 +256,7 @@ public sealed partial class MainWindow : Window
                 return;
             }
             await OpenFileAsync(Path.GetRelativePath(_workspaceFiles.Root, fullPath));
-            var lines = (EditorText.Text ?? string.Empty).Split('\\n');
+            var lines = (EditorText.Text ?? string.Empty).Split('\n');
             var offset = 0;
             for (var i = 0; i < Math.Min(Math.Max(line, 0), lines.Length); i++) offset += lines[i].Length + 1;
             EditorText.CaretIndex = Math.Clamp(offset, 0, (EditorText.Text ?? string.Empty).Length);
