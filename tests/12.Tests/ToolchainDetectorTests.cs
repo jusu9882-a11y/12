@@ -6,7 +6,7 @@ namespace _12.Tests;
 public sealed class ToolchainDetectorTests
 {
     [Theory]
-    [InlineData("android-native", 3)]
+    [InlineData("android-native", 5)]
     [InlineData("unreal", 3)]
     [InlineData("unity", 1)]
     public void DetectFiltersChecksForActiveProjectTarget(string target, int expectedCount)
@@ -109,11 +109,13 @@ public sealed class ToolchainDetectorTests
 
         var checks = ToolchainDetector.Detect(configuration);
 
-        Assert.Equal(7, checks.Count);
+        Assert.Equal(9, checks.Count);
         Assert.False(checks.Single(item => item.Name == "Android SDK").Available);
         Assert.False(checks.Single(item => item.Name == "Unreal Engine").Available);
         Assert.False(checks.Single(item => item.Name == "UnrealBuildTool").Available);
         Assert.False(checks.Single(item => item.Name == "RunUAT").Available);
         Assert.False(checks.Single(item => item.Name == "Unity Editor").Available);
+        Assert.False(checks.Single(item => item.Name == "Android NDK").Required);
+        Assert.False(checks.Single(item => item.Name == "Gradle").Required);
     }
 }
