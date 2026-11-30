@@ -54,11 +54,17 @@ public sealed class AndroidAdapter(ProcessRunner runner) : IProjectAdapter
         catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, request.DeviceId, ex.Message); }
     }
 
-    public async Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(CancellationToken cancellationToken)
     {
         var configured = Environment.GetEnvironmentVariable("ADB");
         var adb = !string.IsNullOrWhiteSpace(configured) ? configured : (OperatingSystem.IsWindows() ? "adb.exe" : "adb");
-        var capture = await runner.RunCaptureAsync(new ProcessSpec(adb, ["devices", "-l"], Environment.CurrentDirectory), cancellationToken);
+        return GetDevicesAsync(adb, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(string adbExecutable, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(adbExecutable);
+        var capture = await runner.RunCaptureAsync(new ProcessSpec(adbExecutable, ["devices", "-l"], Environment.CurrentDirectory), cancellationToken);
         if (capture.Result.ExitCode != 0) throw new InvalidOperationException($"ADB devices failed with exit code {capture.Result.ExitCode}: {capture.StandardError}");
         return ParseDevices(capture.StandardOutput);
     }
