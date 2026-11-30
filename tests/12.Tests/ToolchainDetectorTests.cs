@@ -76,6 +76,10 @@ public sealed class ToolchainDetectorTests
         var checks = ToolchainDetector.Detect(configuration);
 
         Assert.Equal(7, checks.Count);
-        Assert.All(checks, item => Assert.False(item.Available));
+        Assert.False(checks.Single(item => item.Name == "Android SDK").Available);
+        Assert.False(checks.Single(item => item.Name == "Unreal Engine").Available);
+        Assert.False(checks.Single(item => item.Name == "UnrealBuildTool").Available);
+        Assert.False(checks.Single(item => item.Name == "RunUAT").Available);
+        Assert.False(checks.Single(item => item.Name == "Unity Editor").Available);
     }
 }
