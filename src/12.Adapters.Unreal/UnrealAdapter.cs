@@ -1,5 +1,6 @@
 using _12.Core.Adapters;
 using _12.Core.Processes;
+using _12.Core.Projects;
 
 namespace _12.Adapters.Unreal;
 
@@ -26,7 +27,7 @@ public sealed class UnrealAdapter(ProcessRunner runner) : IProjectAdapter
         var configured = request.Project.Configuration.Toolchains.Unreal.UnrealBuildToolPath;
         var ubt = ResolveTool(configured, engine, "Engine", "Binaries", "DotNET", "UnrealBuildTool", "UnrealBuildTool.dll");
         var target = request.Target ?? Path.GetFileNameWithoutExtension(project) + "Editor";
-        var profile = request.Project.Configuration.BuildProfiles.TryGetValue(request.Profile, out var p) ? p : new Core.Projects.BuildProfile();
+        var profile = request.Project.Configuration.BuildProfiles.TryGetValue(request.Profile, out var p) ? p : new BuildProfile();
         var platform = string.IsNullOrWhiteSpace(profile.Platform) ? "Win64" : profile.Platform;
         var config = profile.Configuration;
         var args = new List<string> { target, platform, config, $"-Project={project}", "-WaitMutex" }; args.AddRange(profile.Arguments); if (request.AdditionalArguments is not null) args.AddRange(request.AdditionalArguments);
