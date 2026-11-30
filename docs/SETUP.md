@@ -43,3 +43,25 @@ Install the Unity Editor version required by `ProjectVersion.txt` and the build 
 - The initial desktop shell opens/imports a detected project and can invoke a debug build. Explorer, editor/LSP, integrated terminal, Git UI, and full device/diagnostics panels remain in progress.
 
 Run CI and inspect the Actions tab for actual build/test results. A successful configuration commit is not proof of a successful build.
+
+## Language servers
+
+The editor can launch external Language Server Protocol (LSP) processes configured per project. 12 does not download or bundle language servers. Install the server separately, then add its executable and arguments under `languageServers` in `12.project.json`. Keys are LSP language IDs such as `csharp`, `kotlin`, `java`, `cpp`, `typescript`, or `python`.
+
+```json
+{
+  "languageServers": {
+    "csharp": {
+      "command": "dotnet",
+      "arguments": ["path/to/your-language-server.dll"],
+      "environment": {}
+    },
+    "kotlin": {
+      "command": "kotlin-language-server",
+      "arguments": []
+    }
+  }
+}
+```
+
+Use an executable available on the host PATH or provide its absolute path. Arguments are passed as separate process arguments (not shell text). Server processes start when a matching source file is opened and are reused for other open files of the same language. Remove a language entry to disable that server. Do not place credentials in this configuration.
