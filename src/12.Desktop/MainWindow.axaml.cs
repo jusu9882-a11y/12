@@ -1,5 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Input;
+using Avalonia.Threading;
+using _12.Core.Terminal;
 using Avalonia.Platform.Storage;
 using _12.Core.Adapters;
 using _12.Core.Processes;
@@ -18,8 +21,15 @@ public sealed partial class MainWindow : Window
     private CancellationTokenSource? _buildCancellation;
     private string _currentDirectory = ".";
     private string? _openedFile;
+    private readonly TerminalSession _terminal = new();
 
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+{
+    InitializeComponent();
+    _terminal.OutputReceived += (stream, line) => Dispatcher.UIThread.Post(() =>
+        TerminalOutputText.Text += $"[{stream}] {line}{Environment.NewLine}");
+    Closed += async (_, _) => await _terminal.DisposeAsync();
+}
 
     private async void OpenProject_Click(object? sender, RoutedEventArgs e)
     {
@@ -51,6 +61,10 @@ public sealed partial class MainWindow : Window
             BuildOutputText.Text = $"Opened {configuration.Project.Name}{Environment.NewLine}Target: {configuration.Project.Target}{Environment.NewLine}Root: {projectRoot}{Environment.NewLine}";
             BuildButton.IsEnabled = !string.IsNullOrWhiteSpace(configuration.Project.Target);
             await RefreshExplorerAsync();
+            await _terminal.StopAsync();
+            TerminalOutputText.Text = string.Empty;
+            await _terminal.StartAsync(projectRoot);
+            TerminalOutputText.Text += $"[system] Working directory: {projectRoot}{Environment.NewLine}";
             EditorTitleText.Text = "Select a source file from Explorer";
             EditorText.Text = "Your project files will open here. 12 edits the original files in place.";
             EditorText.IsReadOnly = true;
@@ -131,6 +145,44 @@ public sealed partial class MainWindow : Window
             StatusText.Text = $"Saved · {_openedFile}";
         }
         catch (Exception ex) { StatusText.Text = $"Save failed · {ex.Message}"; }
+    }
+
+
+    private async void TerminalSend_Click(object? sender, RoutedEventArgs e) => await SendTerminalCommandAsync();
+
+    private async void TerminalInput_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await SendTerminalCommandAsync();
+        }
+    }
+
+    private async Task SendTerminalCommandAsync()
+    {
+        var command = TerminalInput.Text ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(command)) return;
+        TerminalOutputText.Text += $"> {command}{Environment.NewLine}";
+        TerminalInput.Text = string.Empty;
+        try
+        {
+            if (!_terminal.IsRunning)
+            {
+                if (_activeProject is null) throw new InvalidOperationException("Open a project before starting its terminal.");
+                await _terminal.StartAsync(_activeProject.RootPath);
+            }
+            await _terminal.WriteLineAsync(command);
+        }
+        catch (Exception ex)
+        {
+            TerminalOutputText.Text += $"[error] {ex.Message}{Environment.NewLine}";
+        }
+    }
+
+    private async void TerminalStop_Click(object? sender, RoutedEventArgs e)
+    {
+        await _terminal.StopAsync();
     }
 
     private async void Build_Click(object? sender, RoutedEventArgs e)
