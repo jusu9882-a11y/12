@@ -116,7 +116,7 @@ public static class BuildArtifactService
                 continue;
             }
             if (info.Name.Equals("Builds", StringComparison.OrdinalIgnoreCase) &&
-                child.EnumerateFileSystemInfos().Any())
+                ContainsUnityPlayer(child.FullName))
                 results.Add(child.FullName);
             Collect(child.FullName, results);
         }
@@ -124,6 +124,29 @@ public static class BuildArtifactService
 
     private static bool IsRecognizedFile(string path) =>
         Classify(path) != BuildArtifactKind.Other;
+
+    private static bool ContainsUnityPlayer(string directory)
+    {
+        var pending = new Stack<string>();
+        pending.Push(directory);
+        while (pending.Count > 0)
+        {
+            var current = pending.Pop();
+            var info = new DirectoryInfo(current);
+            if (IsLink(info)) continue;
+            foreach (var file in info.EnumerateFiles())
+            {
+                if (IsLink(file)) continue;
+                var extension = Path.GetExtension(file.Name);
+                if (extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) ||
+                    extension.Equals(".x86_64", StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            foreach (var child in info.EnumerateDirectories())
+                if (!IsLink(child)) pending.Push(child.FullName);
+        }
+        return false;
+    }
 
     private static BuildArtifact CreateArtifact(string path)
     {
