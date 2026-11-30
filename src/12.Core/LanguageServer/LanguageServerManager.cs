@@ -104,6 +104,24 @@ public sealed class LanguageServerManager : IAsyncDisposable
         finally { _gate.Release(); }
     }
 
+    public async Task<System.Text.Json.JsonElement?> RequestDocumentAsync(string filePath, string method, int line, int character, CancellationToken cancellationToken = default)
+    {
+        var uri = new Uri(Path.GetFullPath(filePath)).AbsoluteUri;
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!_documents.TryGetValue(uri, out var document) || !document.Client.IsRunning)
+                return null;
+            var parameters = new JsonObject
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = uri },
+                ["position"] = new JsonObject { ["line"] = Math.Max(0, line), ["character"] = Math.Max(0, character) }
+            };
+            return await document.Client.SendRequestAsync(method, parameters, cancellationToken).ConfigureAwait(false);
+        }
+        finally { _gate.Release(); }
+    }
+
     private static string? GetLanguageId(string path) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".cs" => "csharp", ".cpp" or ".cc" or ".cxx" or ".h" or ".hpp" => "cpp",
