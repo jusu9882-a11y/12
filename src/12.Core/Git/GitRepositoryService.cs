@@ -14,6 +14,9 @@ public sealed record GitCommandResult(int ExitCode, string StandardOutput, strin
     public bool Success => ExitCode == 0;
 }
 
+public sealed record GitConflictVersions(string Path, string? Base, string? Ours, string? Theirs);
+public sealed record GitCommitEntry(string Hash, string Author, DateTimeOffset Date, string Subject);
+
 public sealed class GitRepositoryService
 {
     private readonly string _root;
@@ -143,6 +146,61 @@ public sealed class GitRepositoryService
         var result = await RunAsync(["diff", "--name-only", "--diff-filter=U", "-z"], cancellationToken);
         EnsureSuccess(result, "Could not inspect merge conflicts");
         return result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToArray();
+    }
+
+    public async Task<IReadOnlyList<GitConflictVersions>> GetConflictVersionsAsync(CancellationToken cancellationToken = default)
+    {
+        var paths = await GetConflictedFilesAsync(cancellationToken);
+        var conflicts = new List<GitConflictVersions>(paths.Count);
+        foreach (var path in paths)
+        {
+            var safePath = ValidateRelativePath(path);
+            var baseText = await ReadConflictStageAsync("1", safePath, cancellationToken);
+            var oursText = await ReadConflictStageAsync("2", safePath, cancellationToken);
+            var theirsText = await ReadConflictStageAsync("3", safePath, cancellationToken);
+            conflicts.Add(new GitConflictVersions(safePath, baseText, oursText, theirsText));
+        }
+        return conflicts;
+    }
+
+    public async Task ResolveConflictAsync(string relativePath, string content, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        var path = ValidateRelativePath(relativePath);
+        var unmerged = await RunAsync(["ls-files", "-u", "--", path], cancellationToken);
+        EnsureSuccess(unmerged, $"Could not verify conflict state for '{path}'");
+        if (string.IsNullOrWhiteSpace(unmerged.StandardOutput))
+            throw new InvalidOperationException($"'{path}' is no longer an unresolved conflict.");
+
+        var fullPath = Path.GetFullPath(Path.Combine(_root, path.Replace('/', Path.DirectorySeparatorChar)));
+        var rootPrefix = _root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(rootPrefix, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new InvalidOperationException("The conflict path resolves outside the workspace.");
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        await File.WriteAllTextAsync(fullPath, content, new System.Text.UTF8Encoding(false), cancellationToken);
+        var stage = await RunAsync(["add", "--", path], cancellationToken);
+        EnsureSuccess(stage, $"Could not stage resolution for '{path}'");
+    }
+
+    public async Task<IReadOnlyList<GitCommitEntry>> GetRecentCommitsAsync(int limit = 50, CancellationToken cancellationToken = default)
+    {
+        if (limit is < 1 or > 500) throw new ArgumentOutOfRangeException(nameof(limit), "Commit history limit must be between 1 and 500.");
+        var result = await RunAsync(["log", $"-n{limit}", "--date=iso-strict", "--format=%H%x1f%an%x1f%aI%x1f%s"], cancellationToken);
+        EnsureSuccess(result, "Could not read Git history");
+        var entries = new List<GitCommitEntry>();
+        foreach (var line in result.StandardOutput.Split('\\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var fields = line.TrimEnd('\\r').Split('\\x1f', 4);
+            if (fields.Length != 4 || !DateTimeOffset.TryParse(fields[2], out var date)) continue;
+            entries.Add(new GitCommitEntry(fields[0], fields[1], date, fields[3]));
+        }
+        return entries;
+    }
+
+    private async Task<string?> ReadConflictStageAsync(string stage, string path, CancellationToken cancellationToken)
+    {
+        var result = await RunAsync(["show", $":{stage}:{path}"], cancellationToken);
+        return result.Success ? result.StandardOutput : null;
     }
 
     public async Task<GitCommandResult> MergeBranchAsync(string name, CancellationToken cancellationToken = default)
