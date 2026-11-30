@@ -10,7 +10,7 @@ public sealed class ProjectSettingsWindow : Window
 {
     private readonly TextBox _name;
     private readonly ComboBox _target;
-    private readonly TextBox _root;
+    private readonly TextBlock _validationText;
     private readonly TextBox _description;
     private readonly TextBox _defaultDevice;
     private readonly CheckBox _autoDeploy;
@@ -34,12 +34,13 @@ public sealed class ProjectSettingsWindow : Window
         _name = AddTextField(content, "Project name", configuration.Project.Name);
         _target = new ComboBox { ItemsSource = new[] { "android-native", "unreal", "unity" }, SelectedItem = configuration.Project.Target, HorizontalAlignment = HorizontalAlignment.Stretch };
         AddField(content, "Native project target", _target);
-        _root = AddTextField(content, "Project root (relative to 12.project.json or absolute)", configuration.Project.Root);
         _description = AddTextField(content, "Description", configuration.Project.Description);
         AddSection(content, "DEPLOYMENT DEFAULTS");
         _defaultDevice = AddTextField(content, "Default Android device ID (optional)", configuration.Deployment.DefaultDevice);
         _autoDeploy = new CheckBox { Content = "Enable automatic deployment after a successful build", IsChecked = configuration.Deployment.AutoDeploy, Foreground = Brush.Parse("#C8D4E6") };
         content.Children.Add(_autoDeploy);
+        _validationText = new TextBlock { Foreground = Brush.Parse("#E2A0A0"), FontSize = 11, TextWrapping = TextWrapping.Wrap };
+        content.Children.Add(_validationText);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
         var cancel = new Button { Content = "Cancel", Padding = new Thickness(16, 8) };
@@ -78,10 +79,16 @@ public sealed class ProjectSettingsWindow : Window
     {
         var name = _name.Text?.Trim() ?? string.Empty;
         var target = _target.SelectedItem?.ToString() ?? string.Empty;
-        var root = _root.Text?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(root) ||
-            !new[] { "android-native", "unreal", "unity" }.Contains(target, StringComparer.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            _validationText.Text = "Project name is required.";
             return;
+        }
+        if (!new[] { "android-native", "unreal", "unity" }.Contains(target, StringComparer.OrdinalIgnoreCase))
+        {
+            _validationText.Text = "Select a supported native project target.";
+            return;
+        }
 
         var updated = _original with
         {
@@ -89,7 +96,6 @@ public sealed class ProjectSettingsWindow : Window
             {
                 Name = name,
                 Target = target,
-                Root = root,
                 Description = _description.Text?.Trim() ?? string.Empty
             },
             Deployment = _original.Deployment with
