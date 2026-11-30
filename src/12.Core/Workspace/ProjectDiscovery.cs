@@ -7,7 +7,7 @@ public static class ProjectDiscovery
 {
     public static IReadOnlyList<DiscoveredProject> Discover(string root, int maxDepth = 5)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(root);
+        if (string.IsNullOrWhiteSpace(root)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(root));
         if (maxDepth < 0) throw new ArgumentOutOfRangeException(nameof(maxDepth));
         var start = Path.GetFullPath(root);
         if (!Directory.Exists(start)) throw new DirectoryNotFoundException(start);
