@@ -907,6 +907,33 @@ public sealed partial class MainWindow : Window
         StatusText.Text = $"Toolchain detection completed · {available}/{checks.Count} components found";
     }
 
+    private async void OpenToolchainSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null)
+        {
+            ToolchainStatusText.Text = "Open a project before configuring its toolchains.";
+            return;
+        }
+
+        var dialog = new ToolchainSettingsWindow(_activeProject.Configuration.Toolchains);
+        var updatedToolchains = await dialog.ShowDialog<ToolchainConfiguration?>(this);
+        if (updatedToolchains is null) return;
+
+        try
+        {
+            var updatedConfiguration = _activeProject.Configuration with { Toolchains = updatedToolchains };
+            var configPath = Path.Combine(_activeProject.ProjectRoot, "12.project.json");
+            await updatedConfiguration.SaveAsync(configPath);
+            _activeProject = _activeProject with { Configuration = updatedConfiguration };
+            CheckToolchains_Click(this, new RoutedEventArgs());
+            StatusText.Text = "Project toolchain settings saved to 12.project.json.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Could not save toolchain settings · {ex.Message}";
+        }
+    }
+
     private async void RefreshDevices_Click(object? sender, RoutedEventArgs e)
         => await RefreshDevicesAsync();
 
