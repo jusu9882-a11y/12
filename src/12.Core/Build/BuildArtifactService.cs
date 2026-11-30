@@ -48,7 +48,9 @@ public static class BuildArtifactService
         if (!string.IsNullOrWhiteSpace(buildResult?.ArtifactPath))
         {
             var explicitPath = Path.GetFullPath(buildResult.ArtifactPath, root);
-            if (File.Exists(explicitPath) || Directory.Exists(explicitPath))
+            if (IsWithinRoot(root, explicitPath) &&
+                !HasLinkInPath(root, explicitPath) &&
+                (File.Exists(explicitPath) || Directory.Exists(explicitPath)))
                 candidates.Add(explicitPath);
         }
 
@@ -113,6 +115,9 @@ public static class BuildArtifactService
                 results.Add(child.FullName);
                 continue;
             }
+            if (info.Name.Equals("Builds", StringComparison.OrdinalIgnoreCase) &&
+                child.EnumerateFileSystemInfos().Any())
+                results.Add(child.FullName);
             Collect(child.FullName, results);
         }
     }
@@ -136,6 +141,22 @@ public static class BuildArtifactService
 
     private static bool IsLink(FileSystemInfo info) =>
         info.LinkTarget is not null || info.Attributes.HasFlag(FileAttributes.ReparsePoint);
+
+    private static bool HasLinkInPath(string root, string path)
+    {
+        var relative = Path.GetRelativePath(root, path);
+        var current = root;
+        foreach (var part in relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+        {
+            if (string.IsNullOrEmpty(part) || part == ".") continue;
+            current = Path.Combine(current, part);
+            FileSystemInfo info = Directory.Exists(current)
+                ? new DirectoryInfo(current)
+                : new FileInfo(current);
+            if (IsLink(info)) return true;
+        }
+        return false;
+    }
 
     private static bool IsWithinRoot(string root, string path)
     {

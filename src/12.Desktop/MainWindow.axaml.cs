@@ -1247,7 +1247,15 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var window = new BuildResultsWindow(_buildArtifacts, _lastBuildResult, _lastBuildProfile ?? "Unknown");
+        var window = new BuildResultsWindow(_buildArtifacts, _lastBuildResult, _lastBuildProfile ?? "Unknown", artifact =>
+        {
+            _lastBuildArtifactPath = artifact.FullPath;
+            DeployButton.IsEnabled = _selectedAndroidDevice is { State: "device" };
+            StatusText.Text = DeployButton.IsEnabled
+                ? $"Selected APK for installation · {artifact.Name}"
+                : $"Selected APK · connect and authorize an Android device to install {artifact.Name}";
+            DevicesStatusText.Text = "APK selected from Build Results. Choose an authorized device, then install.";
+        });
         await window.ShowDialog(this);
     }
 

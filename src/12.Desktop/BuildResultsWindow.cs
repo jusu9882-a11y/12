@@ -13,10 +13,13 @@ public sealed class BuildResultsWindow : Window
     private readonly IReadOnlyList<BuildArtifact> _artifacts;
     private readonly ListBox _list = new();
     private readonly TextBlock _details = new();
+    private readonly Button _useForInstall = new() { Content = "Use APK for Install", IsEnabled = false };
+    private readonly Action<BuildArtifact>? _onUseApk;
 
-    public BuildResultsWindow(IReadOnlyList<BuildArtifact> artifacts, BuildResult result, string profile)
+    public BuildResultsWindow(IReadOnlyList<BuildArtifact> artifacts, BuildResult result, string profile, Action<BuildArtifact>? onUseApk = null)
     {
         _artifacts = artifacts;
+        _onUseApk = onUseApk;
         Title = "12 — Build Results";
         Width = 820;
         Height = 560;
@@ -64,9 +67,18 @@ public sealed class BuildResultsWindow : Window
         };
         _list.SelectionChanged += (_, _) =>
         {
-            var selected = SelectedArtifact() is not null;
-            copy.IsEnabled = selected;
-            open.IsEnabled = selected;
+            var selected = SelectedArtifact();
+            copy.IsEnabled = selected is not null;
+            open.IsEnabled = selected is not null;
+            _useForInstall.IsEnabled = selected?.Kind == BuildArtifactKind.AndroidApk && _onUseApk is not null;
+        };
+        _useForInstall.Click += (_, _) =>
+        {
+            if (SelectedArtifact() is { Kind: BuildArtifactKind.AndroidApk } artifact)
+            {
+                _onUseApk?.Invoke(artifact);
+                Close();
+            }
         };
 
         var buttons = new StackPanel
@@ -74,7 +86,7 @@ public sealed class BuildResultsWindow : Window
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
             Spacing = 8,
-            Children = { copy, open, new Button { Content = "Close" } }
+            Children = { _useForInstall, copy, open, new Button { Content = "Close" } }
         };
         var close = buttons.Children.OfType<Button>().Last();
         close.Click += (_, _) => Close();

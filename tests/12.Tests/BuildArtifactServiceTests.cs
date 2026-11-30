@@ -62,6 +62,43 @@ public sealed class BuildArtifactServiceTests
     }
 
     [Fact]
+    public void RejectsAdapterReportedArtifactOutsideProjectRoot()
+    {
+        var root = CreateProject();
+        var outside = CreateProject();
+        try
+        {
+            var apk = Path.Combine(outside, "external.apk");
+            File.WriteAllText(apk, "not part of this workspace");
+            var artifacts = BuildArtifactService.Discover(
+                new ProjectContext(root, new ProjectConfiguration()),
+                new BuildResult(true, 0, apk, TimeSpan.FromSeconds(1)));
+            Assert.Empty(artifacts);
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+            Directory.Delete(outside, true);
+        }
+    }
+
+    [Fact]
+    public void DiscoversUnityBuildOutputDirectories()
+    {
+        var root = CreateProject();
+        try
+        {
+            var build = Path.Combine(root, "Builds", "StandaloneWindows64");
+            Directory.CreateDirectory(build);
+            File.WriteAllText(Path.Combine(build, "Game.exe"), "binary");
+            var artifacts = BuildArtifactService.Discover(new ProjectContext(root, new ProjectConfiguration()));
+            Assert.Contains(artifacts, item => item.IsDirectory && item.Kind == BuildArtifactKind.UnityBuild &&
+                item.FullPath == build);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
     public void IgnoresUnrecognizedFilesAndDoesNotFollowDirectoryLinks()
     {
         var root = CreateProject();
