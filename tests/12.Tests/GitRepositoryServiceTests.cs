@@ -147,6 +147,57 @@ public sealed class GitRepositoryServiceTests
     }
 
     [Fact]
+    public async Task ConflictResolutionReadsBothSidesStagesResolutionAndReturnsHistory()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-git-conflict-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            await RunGitAsync(root, "init");
+            await RunGitAsync(root, "config", "user.name", "12 Tests");
+            await RunGitAsync(root, "config", "user.email", "12-tests@example.invalid");
+            var file = Path.Combine(root, "conflicted.txt");
+            await File.WriteAllTextAsync(file, "base\\n");
+            await RunGitAsync(root, "add", "--", "conflicted.txt");
+            await RunGitAsync(root, "commit", "-m", "base commit");
+            var branch = (await new GitRepositoryService(root).GetStatusAsync()).Branch;
+            await RunGitAsync(root, "switch", "-c", "feature/conflict");
+            await File.WriteAllTextAsync(file, "incoming side\\n");
+            await RunGitAsync(root, "add", "--", "conflicted.txt");
+            await RunGitAsync(root, "commit", "-m", "incoming change");
+            await RunGitAsync(root, "switch", branch);
+            await File.WriteAllTextAsync(file, "current side\\n");
+            await RunGitAsync(root, "add", "--", "conflicted.txt");
+            await RunGitAsync(root, "commit", "-m", "current change");
+
+            var git = new GitRepositoryService(root);
+            var merge = await git.MergeBranchAsync("feature/conflict");
+            Assert.False(merge.Success);
+            var conflicts = await git.GetConflictVersionsAsync();
+            var conflict = Assert.Single(conflicts);
+            Assert.Equal("conflicted.txt", conflict.Path);
+            Assert.Contains("current side", conflict.Ours);
+            Assert.Contains("incoming side", conflict.Theirs);
+            Assert.Contains("base", conflict.Base);
+
+            await git.ResolveConflictAsync(conflict.Path, "resolved result\\n");
+            Assert.Empty(await git.GetConflictedFilesAsync());
+            Assert.Equal("resolved result\\n", await File.ReadAllTextAsync(file));
+            var status = await git.GetStatusAsync();
+            Assert.Contains(status.Changes, item => item.Path == "conflicted.txt" && item.IsStaged);
+            var history = await git.GetRecentCommitsAsync(10);
+            Assert.True(history.Count >= 2);
+            Assert.Contains(history, item => item.Subject == "current change");
+            await git.CommitAsync("complete merge resolution");
+            Assert.True((await git.GetStatusAsync()).IsClean);
+        }
+        finally
+        {
+            TryDeleteDirectory(root);
+        }
+    }
+
+    [Fact]
     public async Task StatusReportsNonRepositoryWithoutThrowingFromDetection()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-not-git-" + Guid.NewGuid().ToString("N"));
