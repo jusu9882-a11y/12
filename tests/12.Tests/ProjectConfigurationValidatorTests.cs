@@ -25,7 +25,7 @@ public sealed class ProjectConfigurationValidatorTests
     public void ReportsNullProjectAndBuildProfilesWithoutThrowing()
     {
         var configuration = System.Text.Json.JsonSerializer.Deserialize<ProjectConfiguration>(
-            "{\\"version\\":1,\\"project\\":null,\\"buildProfiles\\":null}")!;
+            """{"version":1,"project":null,"buildProfiles":null}""")!;
         var result = ProjectConfigurationValidator.Validate(configuration, Path.Combine(Path.GetTempPath(), "12.project.json"));
 
         Assert.False(result.IsValid);
