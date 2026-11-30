@@ -15,7 +15,7 @@ public static partial class DiagnosticParser
         var match = Msvc().Match(line);
         if (!match.Success) match = Unity().Match(line);
         if (match.Success) return Create(source, line, match, "file", "line", "column", "severity", "code", "message");
-        match = Clang().Match(line);
+        match = Kotlin().Match(line);\n        if (match.Success) return Create(source, line, match, "file", "line", "column", "severity", null, "message");\n        match = Clang().Match(line);
         if (match.Success) return Create(source, line, match, "file", "line", "column", "severity", null, "message");
         match = Java().Match(line);
         if (match.Success) return Create(source, line, match, "file", "line", null, "severity", null, "message");
@@ -27,6 +27,6 @@ public static partial class DiagnosticParser
     private static Diagnostic Create(string source, string original, Match match, string file, string line, string? column, string severity, string? code, string message)
     {
         var severityText = match.Groups[severity].Value;
-        return new Diagnostic(source, match.Groups[file].Value, int.TryParse(match.Groups[line].Value, out var ln) ? ln : null, column is not null && int.TryParse(match.Groups[column].Value, out var col) ? col : null, code is null || !match.Groups[code].Success ? null : match.Groups[code].Value.Trim(), match.Groups[message].Value.Trim(), severityText.Contains("error", StringComparison.OrdinalIgnoreCase) ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning, original);
+        return new Diagnostic(source, match.Groups[file].Value, int.TryParse(match.Groups[line].Value, out var ln) ? ln : null, column is not null && int.TryParse(match.Groups[column].Value, out var col) ? col : null, code is null || !match.Groups[code].Success ? null : match.Groups[code].Value.Trim(), match.Groups[message].Value.Trim(), severityText.Contains("error", StringComparison.OrdinalIgnoreCase) ? DiagnosticSeverity.Error : severityText.Equals("note", StringComparison.OrdinalIgnoreCase) ? DiagnosticSeverity.Info : DiagnosticSeverity.Warning, original);
     }
 }
