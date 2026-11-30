@@ -96,7 +96,7 @@ public sealed class GitRepositoryServiceTests
             Assert.True(push.Success, push.StandardError);
 
             await RunGitAsync(peer, "pull", "--ff-only");
-            Assert.Equal("local update\n", await File.ReadAllTextAsync(Path.Combine(peer, "shared.txt")));
+            Assert.Equal("local update\n", (await File.ReadAllTextAsync(Path.Combine(peer, "shared.txt"))).Replace("\r\n", "\n", StringComparison.Ordinal));
         }
         finally
         {
