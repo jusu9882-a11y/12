@@ -14,7 +14,10 @@ namespace _12.Desktop;
 public sealed partial class MainWindow : Window
 {
     private ProjectContext? _activeProject;
+    private WorkspaceFileService? _workspaceFiles;
     private CancellationTokenSource? _buildCancellation;
+    private string _currentDirectory = ".";
+    private string? _openedFile;
 
     public MainWindow() => InitializeComponent();
 
@@ -39,11 +42,95 @@ public sealed partial class MainWindow : Window
                 await configuration.SaveAsync(configPath);
             }
             _activeProject = new ProjectContext(projectRoot, configuration);
-            StatusText.Text = $"Workspace loaded · {configuration.Project.Name} · {configuration.Project.Target} · {projectRoot}";
+            _workspaceFiles = new WorkspaceFileService(projectRoot);
+            _currentDirectory = ".";
+            WorkspaceNameText.Text = configuration.Project.Name;
+            InspectorNameText.Text = configuration.Project.Name;
+            InspectorDetailText.Text = $"Target: {configuration.Project.Target}\nRoot: {projectRoot}";
+            StatusText.Text = $"Workspace loaded · {projectRoot}";
             BuildOutputText.Text = $"Opened {configuration.Project.Name}{Environment.NewLine}Target: {configuration.Project.Target}{Environment.NewLine}Root: {projectRoot}{Environment.NewLine}";
             BuildButton.IsEnabled = !string.IsNullOrWhiteSpace(configuration.Project.Target);
+            await RefreshExplorerAsync();
+            EditorTitleText.Text = "Select a source file from Explorer";
+            EditorText.Text = "Your project files will open here. 12 edits the original files in place.";
+            EditorText.IsReadOnly = true;
+            SaveButton.IsEnabled = false;
         }
         catch (Exception ex) { StatusText.Text = $"Project open failed · {ex.Message}"; }
+    }
+
+    private async Task RefreshExplorerAsync()
+    {
+        if (_workspaceFiles is null) return;
+        ExplorerItems.Children.Clear();
+        var relative = _workspaceFiles.GetRelativePath(Path.Combine(_workspaceFiles.Root, _currentDirectory));
+        if (relative != ".")
+        {
+            var up = new Button { Content = "↑  ..", HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+            up.Click += async (_, _) =>
+            {
+                _currentDirectory = Path.GetDirectoryName(_currentDirectory) ?? ".";
+                if (string.IsNullOrWhiteSpace(_currentDirectory)) _currentDirectory = ".";
+                await RefreshExplorerAsync();
+            };
+            ExplorerItems.Children.Add(up);
+        }
+
+        foreach (var entry in await _workspaceFiles.GetEntriesAsync(_currentDirectory))
+        {
+            var button = new Button
+            {
+                Content = (entry.IsDirectory ? "▸  " : "   ") + entry.Name,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Background = Avalonia.Media.Brushes.Transparent,
+                Foreground = Avalonia.Media.Brush.Parse("#D7E0EF"),
+                Padding = new Avalonia.Thickness(8, 5)
+            };
+            button.Click += async (_, _) =>
+            {
+                var childPath = Path.Combine(_currentDirectory, entry.Name);
+                if (entry.IsDirectory)
+                {
+                    _currentDirectory = childPath;
+                    await RefreshExplorerAsync();
+                }
+                else await OpenFileAsync(childPath);
+            };
+            ExplorerItems.Children.Add(button);
+        }
+    }
+
+    private async Task OpenFileAsync(string relativePath)
+    {
+        if (_workspaceFiles is null) return;
+        try
+        {
+            var info = new FileInfo(Path.Combine(_workspaceFiles.Root, relativePath));
+            if (info.Length > 2 * 1024 * 1024)
+            {
+                StatusText.Text = "File not opened · files larger than 2 MiB are excluded from the text editor.";
+                return;
+            }
+            var content = await _workspaceFiles.ReadTextAsync(relativePath);
+            _openedFile = relativePath;
+            EditorTitleText.Text = relativePath;
+            EditorText.Text = content;
+            EditorText.IsReadOnly = false;
+            SaveButton.IsEnabled = true;
+            StatusText.Text = $"Opened · {relativePath}";
+        }
+        catch (Exception ex) { StatusText.Text = $"Could not open file · {ex.Message}"; }
+    }
+
+    private async void SaveFile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_workspaceFiles is null || _openedFile is null) return;
+        try
+        {
+            await _workspaceFiles.WriteTextAsync(_openedFile, EditorText.Text ?? string.Empty);
+            StatusText.Text = $"Saved · {_openedFile}";
+        }
+        catch (Exception ex) { StatusText.Text = $"Save failed · {ex.Message}"; }
     }
 
     private async void Build_Click(object? sender, RoutedEventArgs e)
