@@ -130,4 +130,53 @@ public sealed class ProjectRequirementAnalyzerTests
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void DetectsAndroidMinAndTargetSdkLevelsAndReportsConflicts()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-android-sdk-levels-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "app"));
+        try
+        {
+            var gradle = Path.Combine(root, "app", "build.gradle.kts");
+            File.WriteAllText(gradle, "android { compileSdk = 35; defaultConfig { minSdk = 24; targetSdk = 34 } }");
+
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
+            var levels = checks.Single(check => check.Name == "Android SDK levels");
+            Assert.True(levels.Available);
+            Assert.Contains("minSdk 24", levels.Detail);
+            Assert.Contains("targetSdk 34", levels.Detail);
+
+            File.WriteAllText(gradle, "android { compileSdkVersion(35); defaultConfig { minSdkVersion(36); targetSdkVersion(34) } }");
+            checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
+            levels = checks.Single(check => check.Name == "Android SDK levels");
+            Assert.False(levels.Available);
+            Assert.Contains("minSdk 36", levels.Detail);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ReportsTargetSdkAboveCompileSdk()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-android-target-compile-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "app"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "app", "build.gradle"), "android { compileSdkVersion 33; defaultConfig { targetSdkVersion 35 } }");
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
+            var levels = checks.Single(check => check.Name == "Android SDK levels");
+            Assert.False(levels.Available);
+            Assert.Contains("targetSdk 35", levels.Detail);
+            Assert.Contains("compileSdk 33", levels.Detail);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
