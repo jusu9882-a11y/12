@@ -32,6 +32,8 @@ public static class ProjectRequirementAnalyzer
         var gradleFiles = EnumerateGradleFiles(root).ToArray();
         var scriptExists = gradleFiles.Length > 0 || File.Exists(wrapper);
         var compileSdk = FindIntegerSetting(gradleFiles, @"compileSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{2,3})");
+        var minSdk = FindIntegerSetting(gradleFiles, @"minSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{1,3})");
+        var targetSdk = FindIntegerSetting(gradleFiles, @"targetSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{1,3})");
         var buildToolsVersion = FindStringSetting(gradleFiles, @"buildToolsVersion\s*(?:=\s*)?[""'](\d+\.\d+\.\d+)[""']");
         var sdkRoot = !string.IsNullOrWhiteSpace(toolchain.SdkPath)
             ? Environment.ExpandEnvironmentVariables(toolchain.SdkPath)
@@ -55,7 +57,18 @@ public static class ProjectRequirementAnalyzer
                 buildToolsVersion is null ? "buildToolsVersion was not declared as a literal version; the Android Gradle Plugin may select it automatically."
                     : !string.IsNullOrWhiteSpace(sdkRoot) && Directory.Exists(Path.Combine(sdkRoot, "build-tools", buildToolsVersion))
                         ? $"Android Build Tools {buildToolsVersion} are installed."
-                        : $"Project requests Build Tools {buildToolsVersion}; install that version or correct the configured SDK path.")
+                        : $"Project requests Build Tools {buildToolsVersion}; install that version or correct the configured SDK path."),
+            new("Android SDK levels",
+                (minSdk is null || targetSdk is null || minSdk <= targetSdk)
+                    && (targetSdk is null || compileSdk is null || targetSdk <= compileSdk),
+                false,
+                minSdk is null && targetSdk is null
+                    ? "minSdk and targetSdk were not detected as literal integers; values may be supplied through variables or version catalogs."
+                    : minSdk is not null && targetSdk is not null && minSdk > targetSdk
+                        ? $"minSdk {minSdk} is greater than targetSdk {targetSdk}; review the project SDK configuration."
+                        : targetSdk is not null && compileSdk is not null && targetSdk > compileSdk
+                            ? $"targetSdk {targetSdk} is greater than compileSdk {compileSdk}; raise compileSdk or correct targetSdk."
+                            : $"Detected SDK levels: minSdk {(minSdk?.ToString() ?? "unknown")}, targetSdk {(targetSdk?.ToString() ?? "unknown")}, compileSdk {(compileSdk?.ToString() ?? "unknown")}.")
         ];
     }
 
