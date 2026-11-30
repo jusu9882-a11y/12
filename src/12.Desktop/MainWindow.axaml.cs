@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using System.Text.Json;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -25,6 +26,7 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, EditorDocument> _documents = new(StringComparer.Ordinal);
     private EditorDocument? _activeDocument;
     private bool _loadingEditor;
+    private readonly List<string> _completionInsertTexts = [];
 
     private sealed class EditorDocument
     {
@@ -39,6 +41,7 @@ public sealed partial class MainWindow : Window
 {
     InitializeComponent();
     EditorText.TextChanged += EditorText_TextChanged;
+    EditorText.KeyDown += EditorText_KeyDown;
     _terminal.OutputReceived += (stream, line) => Dispatcher.UIThread.Post(() =>
         TerminalOutputText.Text += $"[{stream}] {line}{Environment.NewLine}");
     Closed += async (_, _) =>
@@ -205,6 +208,159 @@ public sealed partial class MainWindow : Window
         EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
         StatusText.Text = $"Unsaved changes · {_activeDocument.Path}";
         RenderEditorTabs();
+    }
+
+    private async void EditorText_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (_activeDocument is null || _languageServers is null || _workspaceFiles is null) return;
+        if (e.Key == Key.Space && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        {
+            e.Handled = true;
+            await RequestCompletionsAsync();
+        }
+        else if (e.Key == Key.Tab && _completionInsertTexts.Count > 0)
+        {
+            e.Handled = true;
+            var insertion = _completionInsertTexts[0];
+            var caret = EditorText.CaretIndex;
+            var text = EditorText.Text ?? string.Empty;
+            EditorText.Text = text.Insert(caret, insertion);
+            EditorText.CaretIndex = caret + insertion.Length;
+            _completionInsertTexts.Clear();
+        }
+        else if (e.Key == Key.F12)
+        {
+            e.Handled = true;
+            await GoToDefinitionAsync();
+        }
+        else if (e.Key == Key.F1)
+        {
+            e.Handled = true;
+            await ShowHoverAsync();
+        }
+    }
+
+    private (int Line, int Character) GetEditorPosition()
+    {
+        var text = EditorText.Text ?? string.Empty;
+        var caret = Math.Clamp(EditorText.CaretIndex, 0, text.Length);
+        var before = text.AsSpan(0, caret);
+        var line = 0;
+        var lastNewLine = -1;
+        for (var i = 0; i < before.Length; i++)
+            if (before[i] == '\\n') { line++; lastNewLine = i; }
+        return (line, caret - lastNewLine - 1);
+    }
+
+    private async Task RequestCompletionsAsync()
+    {
+        if (_activeDocument is null || _workspaceFiles is null || _languageServers is null) return;
+        try
+        {
+            var position = GetEditorPosition();
+            var result = await _languageServers.RequestDocumentAsync(
+                Path.Combine(_workspaceFiles.Root, _activeDocument.Path),
+                "textDocument/completion", position.Line, position.Character);
+            _completionInsertTexts.Clear();
+            if (result is not { } value || value.ValueKind == JsonValueKind.Null)
+            {
+                StatusText.Text = "No completion response from the configured language server.";
+                return;
+            }
+            var items = value.ValueKind == JsonValueKind.Array ? value :
+                value.TryGetProperty("items", out var list) ? list : default;
+            if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0)
+            {
+                StatusText.Text = "No code completions at this position.";
+                return;
+            }
+            var labels = new List<string>();
+            foreach (var item in items.EnumerateArray().Take(8))
+            {
+                var label = item.TryGetProperty("label", out var labelNode) ? labelNode.GetString() : null;
+                var insertion = item.TryGetProperty("insertText", out var insertNode) ? insertNode.GetString() : label;
+                if (item.TryGetProperty("textEdit", out var edit) && edit.TryGetProperty("newText", out var newText))
+                    insertion = newText.GetString() ?? insertion;
+                if (string.IsNullOrEmpty(insertion)) continue;
+                _completionInsertTexts.Add(insertion);
+                labels.Add(label ?? insertion);
+            }
+            StatusText.Text = labels.Count == 0 ? "No usable completion items." :
+                "Completions: " + string.Join(" · ", labels) + "   (Tab accepts the first)";
+        }
+        catch (Exception ex) { StatusText.Text = $"Completion request failed · {ex.Message}"; }
+    }
+
+    private async Task ShowHoverAsync()
+    {
+        if (_activeDocument is null || _workspaceFiles is null || _languageServers is null) return;
+        try
+        {
+            var position = GetEditorPosition();
+            var result = await _languageServers.RequestDocumentAsync(
+                Path.Combine(_workspaceFiles.Root, _activeDocument.Path),
+                "textDocument/hover", position.Line, position.Character);
+            if (result is not { } value || value.ValueKind == JsonValueKind.Null ||
+                !value.TryGetProperty("contents", out var contents))
+            {
+                StatusText.Text = "No hover information at this position.";
+                return;
+            }
+            var summary = contents.ValueKind == JsonValueKind.String ? contents.GetString() :
+                contents.ValueKind == JsonValueKind.Object && contents.TryGetProperty("value", out var valueNode) ? valueNode.GetString() :
+                contents.ValueKind == JsonValueKind.Array ? string.Join(" ", contents.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : x.ToString())) : contents.ToString();
+            StatusText.Text = string.IsNullOrWhiteSpace(summary) ? "No hover information." : "Hover · " + summary.Replace("\\r", " ").Replace("\\n", " ");
+        }
+        catch (Exception ex) { StatusText.Text = $"Hover request failed · {ex.Message}"; }
+    }
+
+    private async Task GoToDefinitionAsync()
+    {
+        if (_activeDocument is null || _workspaceFiles is null || _languageServers is null) return;
+        try
+        {
+            var position = GetEditorPosition();
+            var result = await _languageServers.RequestDocumentAsync(
+                Path.Combine(_workspaceFiles.Root, _activeDocument.Path),
+                "textDocument/definition", position.Line, position.Character);
+            if (result is not { } value || value.ValueKind == JsonValueKind.Null)
+            {
+                StatusText.Text = "No definition found.";
+                return;
+            }
+            var location = value.ValueKind == JsonValueKind.Array
+                ? (value.GetArrayLength() > 0 ? value[0] : default)
+                : value;
+            if (location.ValueKind != JsonValueKind.Object || !location.TryGetProperty("uri", out var uriNode) ||
+                !Uri.TryCreate(uriNode.GetString(), UriKind.Absolute, out var uri) || !uri.IsFile)
+            {
+                StatusText.Text = "The language server returned an unsupported definition location.";
+                return;
+            }
+            var targetPath = Path.GetFullPath(uri.LocalPath);
+            var root = Path.GetFullPath(_workspaceFiles.Root) + Path.DirectorySeparatorChar;
+            if (!targetPath.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) &&
+                !string.Equals(targetPath, Path.GetFullPath(_workspaceFiles.Root), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            {
+                StatusText.Text = "Definition is outside this workspace; navigation was blocked.";
+                return;
+            }
+            if (!File.Exists(targetPath)) { StatusText.Text = "Definition file is not available on disk."; return; }
+            var relative = Path.GetRelativePath(_workspaceFiles.Root, targetPath);
+            await OpenFileAsync(relative);
+            if (location.TryGetProperty("range", out var range) && range.TryGetProperty("start", out var start))
+            {
+                var line = start.TryGetProperty("line", out var lineNode) ? lineNode.GetInt32() : 0;
+                var character = start.TryGetProperty("character", out var characterNode) ? characterNode.GetInt32() : 0;
+                var lines = (EditorText.Text ?? string.Empty).Split('\\n');
+                var offset = 0;
+                for (var i = 0; i < Math.Min(line, lines.Length); i++) offset += lines[i].Length + 1;
+                EditorText.CaretIndex = Math.Clamp(offset + character, 0, (EditorText.Text ?? string.Empty).Length);
+                EditorText.Focus();
+            }
+            StatusText.Text = $"Definition · {relative}";
+        }
+        catch (Exception ex) { StatusText.Text = $"Definition request failed · {ex.Message}"; }
     }
 
     private void RenderEditorTabs()
