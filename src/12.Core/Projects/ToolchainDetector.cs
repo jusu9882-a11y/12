@@ -102,14 +102,15 @@ public static class ToolchainDetector
     {
         var path = Environment.GetEnvironmentVariable("PATH");
         if (string.IsNullOrWhiteSpace(path)) return null;
-        var extensions = OperatingSystem.IsWindows()
-            ? (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT").Split(';', StringSplitOptions.RemoveEmptyEntries)
-            : new[] { "" };
+        var executableNames = OperatingSystem.IsWindows() && !Path.HasExtension(executable)
+            ? new[] { executable }.Concat((Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT")
+                .Split(';', StringSplitOptions.RemoveEmptyEntries).Select(extension => executable + extension))
+            : new[] { executable };
         foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
-            foreach (var extension in extensions)
+            foreach (var executableName in executableNames)
             {
-                var candidate = Path.Combine(directory.Trim('"'), executable + extension);
+                var candidate = Path.Combine(directory.Trim('"'), executableName);
                 if (File.Exists(candidate)) return candidate;
             }
         }
