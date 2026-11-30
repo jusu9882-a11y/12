@@ -30,10 +30,10 @@
           <Button Content="Switch" Click="SwitchGitBranch_Click" Padding="6,4"/>
           <Button Content="Merge" Click="MergeGitBranch_Click" Padding="6,4"/>
           <Button Content="Delete" Click="DeleteGitBranch_Click" Padding="6,4"/>
-          <Button Content="Abort" Click="AbortGitMerge_Click" Padding="6,4"/>
+          <Button Content="Abort" Click="AbortGitMerge_Click" Padding="6,4"/><Button Content="Resolve" Click="ResolveGitConflicts_Click" Padding="6,4"/>
         </StackPanel>
         <StackPanel Grid.Row="9" Orientation="Horizontal" Spacing="5" Margin="0,5">
-          <Button Content="Diff" Click="ShowGitDiff_Click" Padding="9,4"/>
+          <Button Content="Diff" Click="ShowGitDiff_Click" Padding="9,4"/><Button Content="History" Click="ShowGitHistory_Click" Padding="9,4"/>
           <Button Content="Stage selected" Click="StageGitFile_Click" Padding="9,4"/>
         </StackPanel>
         <StackPanel Grid.Row="10" Orientation="Horizontal" Spacing="5" Margin="0,3">
