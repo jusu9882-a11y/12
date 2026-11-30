@@ -17,6 +17,16 @@ public sealed class DiagnosticParserTests
     }
 
     [Fact]
+    public void ParsesKotlinCompilerLocation()
+    {
+        var diagnostic = DiagnosticParser.Parse("kotlinc", "e: /workspace/src/Main.kt: (8, 4): error: unresolved reference");
+        Assert.NotNull(diagnostic);
+        Assert.Equal("/workspace/src/Main.kt", diagnostic.FilePath);
+        Assert.Equal(8, diagnostic.Line);
+        Assert.Equal(4, diagnostic.Column);
+    }
+
+    [Fact]
     public void DeduplicatesRepeatedDiagnostics()
     {
         const string line = "src/Main.java:22: error: cannot find symbol";
