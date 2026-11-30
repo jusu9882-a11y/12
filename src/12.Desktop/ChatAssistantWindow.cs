@@ -152,7 +152,7 @@ public sealed class ChatAssistantWindow : Window
     private async Task ApplyCodeAsync()
     {
         if (_proposedCode is null) return;
-        var path = _filePath.Text.Trim();
+        var path = _filePath.Text?.Trim() ?? string.Empty;
         var confirm = new Window
         {
             Title = "Confirm file write",
