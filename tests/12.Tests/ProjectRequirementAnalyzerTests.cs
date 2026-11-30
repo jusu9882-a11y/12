@@ -360,4 +360,48 @@ public sealed class ProjectRequirementAnalyzerTests
         }
     }
 
+
+    [Fact]
+    public void DetectsExplicitAndroidNdkVersionInSdkAndConfiguredNdkPath()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-android-ndk-" + Guid.NewGuid().ToString("N"));
+        var app = Path.Combine(root, "app");
+        var sdk = Path.Combine(root, "sdk");
+        var configuredNdk = Path.Combine(root, "custom-ndk");
+        Directory.CreateDirectory(app);
+        try
+        {
+            File.WriteAllText(Path.Combine(app, "build.gradle.kts"),
+                "android { ndkVersion = \"26.1.10909125\" }");
+            var toolchains = new ToolchainConfiguration
+            {
+                Android = new AndroidToolchain { SdkPath = sdk }
+            };
+
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", toolchains);
+            var ndk = checks.Single(check => check.Name == "Android NDK");
+            Assert.False(ndk.Available);
+            Assert.True(ndk.Required);
+            Assert.Contains("26.1.10909125", ndk.Detail);
+
+            Directory.CreateDirectory(Path.Combine(sdk, "ndk", "26.1.10909125"));
+            checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", toolchains);
+            Assert.True(checks.Single(check => check.Name == "Android NDK").Available);
+
+            Directory.CreateDirectory(configuredNdk);
+            File.WriteAllText(Path.Combine(configuredNdk, "source.properties"),
+                "Pkg.Desc = Android NDK\nPkg.Revision = 26.1.10909125\n");
+            checks = ProjectRequirementAnalyzer.Analyze(root, "android-native",
+                new ToolchainConfiguration
+                {
+                    Android = new AndroidToolchain { NdkPath = configuredNdk }
+                });
+            Assert.True(checks.Single(check => check.Name == "Android NDK").Available);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
