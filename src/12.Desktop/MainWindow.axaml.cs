@@ -940,15 +940,20 @@ public sealed partial class MainWindow : Window
     {
         if (_gitRepository is null) return;
         var value = GitUpstreamInput.Text?.Trim();
-        var separator = value?.IndexOf('/');
-        if (string.IsNullOrWhiteSpace(value) || separator is null or <= 0 || separator >= value.Length - 1)
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            GitStatusText.Text = "Enter an upstream as remote/branch, for example origin/main.";
+            return;
+        }
+        var separator = value.IndexOf('/');
+        if (separator <= 0 || separator >= value.Length - 1)
         {
             GitStatusText.Text = "Enter an upstream as remote/branch, for example origin/main.";
             return;
         }
         try
         {
-            await _gitRepository.SetUpstreamAsync(value[..separator.Value], value[(separator.Value + 1)..]);
+            await _gitRepository.SetUpstreamAsync(value[..separator], value[(separator + 1)..]);
             GitStatusText.Text = $"Upstream set to '{value}'.";
             await RefreshGitAsync();
         }
