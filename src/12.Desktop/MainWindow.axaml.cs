@@ -921,6 +921,7 @@ public sealed partial class MainWindow : Window
     private async void CreateGitBranch_Click(object? sender, RoutedEventArgs e)
     {
         if (_gitRepository is null) return;
+        if (_documents.Count > 0) { GitStatusText.Text = "Close editor tabs before creating a branch because this operation switches branches."; return; }
         var name = GitBranchName.Text?.Trim();
         if (string.IsNullOrWhiteSpace(name)) { GitStatusText.Text = "Enter a branch name first."; return; }
         try { await _gitRepository.CreateBranchAsync(name); GitBranchName.Text = string.Empty; GitStatusText.Text = $"Created and switched to '{name}'."; await RefreshGitAsync(); }
@@ -931,6 +932,7 @@ public sealed partial class MainWindow : Window
     {
         var branch = SelectedGitBranch();
         if (_gitRepository is null || string.IsNullOrWhiteSpace(branch)) return;
+        if (_documents.Count > 0) { GitStatusText.Text = "Close editor tabs before switching branches to avoid stale editor contents."; return; }
         try { await _gitRepository.SwitchBranchAsync(branch); GitStatusText.Text = $"Switched to '{branch}'."; await RefreshExplorerAsync(); await RefreshGitAsync(); }
         catch (Exception ex) { GitStatusText.Text = $"Branch switch blocked · {ex.Message}"; }
     }
@@ -947,6 +949,7 @@ public sealed partial class MainWindow : Window
     {
         var branch = SelectedGitBranch();
         if (_gitRepository is null || string.IsNullOrWhiteSpace(branch)) return;
+        if (_documents.Count > 0) { GitStatusText.Text = "Close editor tabs before merging so changed files cannot become stale."; return; }
         try
         {
             var result = await _gitRepository.MergeBranchAsync(branch);
@@ -972,9 +975,9 @@ public sealed partial class MainWindow : Window
     private async void ResolveGitConflicts_Click(object? sender, RoutedEventArgs e)
     {
         if (_gitRepository is null) { GitStatusText.Text = "Open a Git repository first."; return; }
-        if (_documents.Values.Any(document => document.IsDirty))
+        if (_documents.Count > 0)
         {
-            GitStatusText.Text = "Save or close modified editor tabs before resolving conflicts.";
+            GitStatusText.Text = "Close editor tabs before resolving conflicts so resolved files cannot remain stale.";
             return;
         }
         try
