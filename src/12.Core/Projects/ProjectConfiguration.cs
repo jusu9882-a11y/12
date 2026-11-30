@@ -6,6 +6,8 @@ namespace _12.Core.Projects;
 public sealed record ProjectConfiguration
 {
     public const int CurrentVersion = 1;
+    [JsonPropertyName("$schema")]
+    public string Schema { get; init; } = "https://12-ide.dev/schemas/project.schema.json";
     public int Version { get; init; } = CurrentVersion;
     public ProjectMetadata Project { get; init; } = new();
     public ToolchainConfiguration Toolchains { get; init; } = new();
