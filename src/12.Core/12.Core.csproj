@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>_12.Core</RootNamespace>
+    <AssemblyName>12.Core</AssemblyName>
+  </PropertyGroup>
+</Project>
