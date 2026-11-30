@@ -11,14 +11,14 @@ internal static class Program
     public static AppBuilder BuildAvaloniaApp() =>
         AppBuilder.Configure<App>()
             .UsePlatformDetect()
+            // Start with the CPU renderer on Windows. The hosted Windows runner
+            // previously crashed inside native graphics initialization before
+            // Avalonia could fall back to another backend. Software rendering
+            // avoids initializing ANGLE/WGL and keeps startup deterministic on
+            // machines without a reliable GPU or virtual display.
             .With(new Win32PlatformOptions
             {
-                RenderingMode =
-                [
-                    Win32RenderingMode.AngleEgl,
-                    Win32RenderingMode.Wgl,
-                    Win32RenderingMode.Software
-                ]
+                RenderingMode = [Win32RenderingMode.Software]
             })
             .WithInterFont()
             .LogToTrace();
