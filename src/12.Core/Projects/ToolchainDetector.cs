@@ -1,0 +1,105 @@
+namespace _12.Core.Projects;
+
+public sealed record ToolchainCheck(string Name, bool Available, string? ResolvedPath, string Detail);
+
+public static class ToolchainDetector
+{
+    public static IReadOnlyList<ToolchainCheck> Detect(ProjectConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+        var android = configuration.Toolchains.Android;
+        var sdk = FirstConfigured(android.SdkPath, "ANDROID_HOME", "ANDROID_SDK_ROOT");
+        var adbName = OperatingSystem.IsWindows() ? "adb.exe" : "adb";
+        var adb = FirstConfigured(android.AdbPath, "ADB");
+        if (string.IsNullOrWhiteSpace(adb) && !string.IsNullOrWhiteSpace(sdk))
+            adb = Path.Combine(sdk, "platform-tools", adbName);
+        adb ??= FindOnPath(adbName);
+
+        var javaHome = FirstConfigured(android.JavaHome, "JAVA_HOME");
+        var javaName = OperatingSystem.IsWindows() ? "java.exe" : "java";
+        var java = !string.IsNullOrWhiteSpace(javaHome)
+            ? Path.Combine(javaHome, "bin", javaName)
+            : FindOnPath(javaName);
+        if (string.IsNullOrWhiteSpace(java)) java = FindOnPath(javaName);
+
+        var unreal = configuration.Toolchains.Unreal;
+        var engine = FirstConfigured(unreal.EnginePath, "UE_ROOT", "UNREAL_ENGINE_ROOT");
+        var ubt = FirstConfigured(unreal.UnrealBuildToolPath);
+        var uat = FirstConfigured(unreal.RunUATPath);
+        if (!string.IsNullOrWhiteSpace(engine))
+        {
+            ubt ??= FindFirstExisting(
+                Path.Combine(engine, "Engine", "Binaries", "DotNET", "UnrealBuildTool", "UnrealBuildTool.dll"),
+                Path.Combine(engine, "Engine", "Binaries", "DotNET", "UnrealBuildTool.exe"));
+            uat ??= FindFirstExisting(
+                Path.Combine(engine, "Engine", "Build", "BatchFiles", OperatingSystem.IsWindows() ? "RunUAT.bat" : "RunUAT.sh"),
+                Path.Combine(engine, "Engine", "Build", "BatchFiles", "RunUAT.sh"));
+        }
+
+        var unityConfigured = FirstConfigured(configuration.Toolchains.Unity.EditorPath, "UNITY_EDITOR");
+        var unity = ResolveUnityExecutable(unityConfigured);
+
+        return
+        [
+            new("Android SDK", !string.IsNullOrWhiteSpace(sdk) && Directory.Exists(sdk), sdk,
+                !string.IsNullOrWhiteSpace(sdk) && Directory.Exists(sdk) ? "SDK directory found." : "Set toolchains.android.sdkPath or ANDROID_HOME / ANDROID_SDK_ROOT."),
+            new("ADB", IsFile(adb), adb,
+                IsFile(adb) ? "Android Debug Bridge executable found." : "Install Android SDK Platform-Tools or configure toolchains.android.adbPath."),
+            new("Java", IsFile(java), java,
+                IsFile(java) ? "Java executable found." : "Install a JDK and configure toolchains.android.javaHome or JAVA_HOME."),
+            new("Unreal Engine", !string.IsNullOrWhiteSpace(engine) && Directory.Exists(engine), engine,
+                !string.IsNullOrWhiteSpace(engine) && Directory.Exists(engine) ? "Engine directory found." : "Configure toolchains.unreal.enginePath or UE_ROOT."),
+            new("UnrealBuildTool", IsFile(ubt), ubt,
+                IsFile(ubt) ? "Build tool found." : "Configure toolchains.unreal.unrealBuildToolPath or verify the engine installation."),
+            new("RunUAT", IsFile(uat), uat,
+                IsFile(uat) ? "Automation Tool launcher found." : "Configure toolchains.unreal.runUATPath or verify the engine installation."),
+            new("Unity Editor", IsFile(unity), unity,
+                IsFile(unity) ? "Unity Editor executable found." : "Configure toolchains.unity.editorPath or UNITY_EDITOR.")
+        ];
+    }
+
+    private static string? FirstConfigured(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+                return Environment.ExpandEnvironmentVariables(value);
+        }
+        return null;
+    }
+
+    private static string? FindFirstExisting(params string[] paths) =>
+        paths.FirstOrDefault(path => File.Exists(path));
+
+    private static bool IsFile(string? path) => !string.IsNullOrWhiteSpace(path) && File.Exists(path);
+
+    private static string? ResolveUnityExecutable(string? configured)
+    {
+        if (string.IsNullOrWhiteSpace(configured)) return null;
+        if (File.Exists(configured)) return configured;
+        if (!Directory.Exists(configured)) return null;
+        var executable = OperatingSystem.IsWindows() ? "Unity.exe" : "Unity";
+        var direct = Path.Combine(configured, executable);
+        if (File.Exists(direct)) return direct;
+        var macBundle = Path.Combine(configured, "Contents", "MacOS", "Unity");
+        return File.Exists(macBundle) ? macBundle : null;
+    }
+
+    private static string? FindOnPath(string executable)
+    {
+        var path = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        var extensions = OperatingSystem.IsWindows()
+            ? (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            : [""];
+        foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            foreach (var extension in extensions)
+            {
+                var candidate = Path.Combine(directory.Trim('"'), executable + extension);
+                if (File.Exists(candidate)) return candidate;
+            }
+        }
+        return null;
+    }
+}
