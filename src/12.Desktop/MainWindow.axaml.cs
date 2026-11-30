@@ -44,6 +44,11 @@ public sealed partial class MainWindow : Window
 
     private async void OpenProject_Click(object? sender, RoutedEventArgs e)
     {
+        if (_documents.Values.Any(document => document.IsDirty))
+        {
+            StatusText.Text = "Open project blocked · save or close all modified files first.";
+            return;
+        }
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open native project", AllowMultiple = false });
         if (folders.Count == 0) return;
         var path = folders[0].TryGetLocalPath();
@@ -174,6 +179,7 @@ public sealed partial class MainWindow : Window
         _activeDocument.IsDirty = true;
         EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
         StatusText.Text = $"Unsaved changes · {_activeDocument.Path}";
+        RenderEditorTabs();
     }
 
     private void RenderEditorTabs()
