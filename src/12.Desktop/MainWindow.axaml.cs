@@ -419,6 +419,125 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { StatusText.Text = $"Definition request failed · {ex.Message}"; }
     }
 
+    private static int GetOffsetForPosition(string text, int line, int character)
+    {
+        var currentLine = 0;
+        var offset = 0;
+        while (currentLine < Math.Max(0, line) && offset < text.Length)
+        {
+            var next = text.IndexOf('\n', offset);
+            if (next < 0) return text.Length;
+            offset = next + 1;
+            currentLine++;
+        }
+        var lineEnd = text.IndexOf('\n', offset);
+        if (lineEnd < 0) lineEnd = text.Length;
+        return Math.Clamp(offset + Math.Max(0, character), offset, lineEnd);
+    }
+
+    private async void FormatDocument_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeDocument is null || _workspaceFiles is null || _languageServers is null) return;
+        try
+        {
+            var path = Path.Combine(_workspaceFiles.Root, _activeDocument.Path);
+            var edits = await _languageServers.FormatDocumentAsync(path);
+            if (edits is not { } value || value.ValueKind != JsonValueKind.Array || value.GetArrayLength() == 0)
+            {
+                StatusText.Text = "No formatting edits returned. Check that the configured language server supports formatting.";
+                return;
+            }
+
+            var updated = EditorText.Text ?? string.Empty;
+            var changes = new List<(int Start, int End, string NewText)>();
+            foreach (var edit in value.EnumerateArray())
+            {
+                if (!edit.TryGetProperty("range", out var range) ||
+                    !range.TryGetProperty("start", out var start) ||
+                    !range.TryGetProperty("end", out var end) ||
+                    !edit.TryGetProperty("newText", out var newText))
+                    continue;
+                var startOffset = GetOffsetForPosition(updated, start.GetProperty("line").GetInt32(), start.GetProperty("character").GetInt32());
+                var endOffset = GetOffsetForPosition(updated, end.GetProperty("line").GetInt32(), end.GetProperty("character").GetInt32());
+                if (endOffset >= startOffset)
+                    changes.Add((startOffset, endOffset, newText.GetString() ?? string.Empty));
+            }
+
+            foreach (var change in changes.OrderByDescending(x => x.Start))
+                updated = updated.Remove(change.Start, change.End - change.Start).Insert(change.Start, change.NewText);
+
+            if (changes.Count == 0)
+            {
+                StatusText.Text = "The language server returned no applicable formatting edits.";
+                return;
+            }
+
+            _loadingEditor = true;
+            EditorText.Text = updated;
+            _loadingEditor = false;
+            _activeDocument.Text = updated;
+            _activeDocument.IsDirty = true;
+            await _languageServers.ChangeDocumentAsync(path, updated);
+            EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
+            RenderEditorTabs();
+            StatusText.Text = $"Formatted · {changes.Count} edit(s). Save to write changes to disk.";
+        }
+        catch (Exception ex)
+        {
+            _loadingEditor = false;
+            StatusText.Text = $"Formatting failed · {ex.Message}";
+        }
+    }
+
+    private void FindNext_Click(object? sender, RoutedEventArgs e)
+    {
+        var query = FindText.Text ?? string.Empty;
+        var source = EditorText.Text ?? string.Empty;
+        if (query.Length == 0) { StatusText.Text = "Enter text to find."; return; }
+        var start = Math.Clamp(EditorText.CaretIndex, 0, source.Length);
+        var index = source.IndexOf(query, start, StringComparison.OrdinalIgnoreCase);
+        if (index < 0) index = source.IndexOf(query, 0, StringComparison.OrdinalIgnoreCase);
+        if (index < 0) { StatusText.Text = $"Not found · {query}"; return; }
+        EditorText.Focus();
+        EditorText.SelectionStart = index;
+        EditorText.SelectionEnd = index + query.Length;
+        EditorText.CaretIndex = index + query.Length;
+        StatusText.Text = $"Found · position {index + 1}";
+    }
+
+    private async void ReplaceAll_Click(object? sender, RoutedEventArgs e)
+    {
+        var query = FindText.Text ?? string.Empty;
+        if (query.Length == 0 || _activeDocument is null)
+        {
+            StatusText.Text = "Enter text to find before replacing.";
+            return;
+        }
+        var source = EditorText.Text ?? string.Empty;
+        var updated = source.Replace(query, ReplaceText.Text ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        if (updated == source) { StatusText.Text = $"No matches · {query}"; return; }
+        EditorText.Text = updated;
+        _activeDocument.Text = updated;
+        _activeDocument.IsDirty = true;
+        if (_workspaceFiles is not null && _languageServers is not null)
+            await _languageServers.ChangeDocumentAsync(Path.Combine(_workspaceFiles.Root, _activeDocument.Path), updated);
+        EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
+        RenderEditorTabs();
+        StatusText.Text = $"Replaced {CountOccurrences(source, query)} occurrence(s). Save to write changes to disk.";
+    }
+
+    private static int CountOccurrences(string source, string query)
+    {
+        var count = 0;
+        var offset = 0;
+        while ((offset = source.IndexOf(query, offset, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            count++;
+            offset += query.Length;
+        }
+        return count;
+    }
+
     private void RenderEditorTabs()
     {
         EditorTabs.Children.Clear();
