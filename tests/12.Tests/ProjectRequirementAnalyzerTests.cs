@@ -88,6 +88,40 @@ public sealed class ProjectRequirementAnalyzerTests
     }
 
     [Fact]
+    public void ValidatesUnityPackageManifestJsonAndDependencies()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-unity-manifest-" + Guid.NewGuid().ToString("N"));
+        var packages = Path.Combine(root, "Packages");
+        Directory.CreateDirectory(packages);
+        try
+        {
+            var manifest = Path.Combine(packages, "manifest.json");
+            File.WriteAllText(manifest, "{ invalid");
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "unity", new ToolchainConfiguration());
+            var packageCheck = checks.Single(check => check.Name == "Unity package manifest");
+            Assert.False(packageCheck.Available);
+            Assert.True(packageCheck.Required);
+            Assert.Contains("invalid JSON", packageCheck.Detail);
+
+            File.WriteAllText(manifest, """{"dependencies":{"com.unity.textmeshpro":"3.0.6","com.example.package":"https://example.invalid/package.git"}}""");
+            checks = ProjectRequirementAnalyzer.Analyze(root, "unity", new ToolchainConfiguration());
+            packageCheck = checks.Single(check => check.Name == "Unity package manifest");
+            Assert.True(packageCheck.Available);
+            Assert.Contains("2 package dependencies", packageCheck.Detail);
+
+            File.WriteAllText(manifest, """{"dependencies":{"com.example.package":42}}""");
+            checks = ProjectRequirementAnalyzer.Analyze(root, "unity", new ToolchainConfiguration());
+            packageCheck = checks.Single(check => check.Name == "Unity package manifest");
+            Assert.False(packageCheck.Available);
+            Assert.Contains("must have a string", packageCheck.Detail);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public void DetectsMissingAndInstalledAndroidBuildToolsVersion()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-android-build-tools-" + Guid.NewGuid().ToString("N"));
