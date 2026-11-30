@@ -1015,6 +1015,7 @@ public sealed partial class MainWindow : Window
             var adapter = new AndroidAdapter(new ProcessRunner());
             var result = await adapter.DeployAsync(
                 new DeployRequest(_activeProject, _selectedAndroidDevice.Id, _lastBuildArtifactPath),
+                GetAndroidAdbExecutable(),
                 CancellationToken.None);
             DevicesStatusText.Text = result.Succeeded
                 ? $"Installed on {_selectedAndroidDevice.Name}."
