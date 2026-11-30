@@ -2,25 +2,25 @@ using System.Text.RegularExpressions;
 
 namespace _12.Core.Diagnostics;
 
-public static partial class DiagnosticParser
+public static class DiagnosticParser
 {
-    [GeneratedRegex(@"^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\):\s*(?<severity>error|warning)(?:\s+(?<code>[^:]+))?:\s*(?<message>.*)$", RegexOptions.IgnoreCase)] private static partial Regex Msvc();
-    [GeneratedRegex(@"^(?<file>.+?):(?<line>\d+):(?<column>\d+):\s*(?<severity>fatal error|error|warning|note):\s*(?<message>.*)$", RegexOptions.IgnoreCase)] private static partial Regex Clang();
-    [GeneratedRegex(@"^(?<file>.+?):(?<line>\d+):\s*(?<severity>error|warning):\s*(?<message>.*)$", RegexOptions.IgnoreCase)] private static partial Regex Java();
-    [GeneratedRegex(@"^(?<prefix>[ew]):\s*(?<file>.+?):\s*\((?<line>\d+),\s*(?<column>\d+)\):\s*(?<severity>error|warning):\s*(?<message>.*)$", RegexOptions.IgnoreCase)] private static partial Regex Kotlin();
-    [GeneratedRegex(@"^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\):\s*(?<severity>error|warning)\s*(?<code>[^:]*):\s*(?<message>.*)$", RegexOptions.IgnoreCase)] private static partial Regex Unity();
+    private static readonly Regex Msvc = new(@"^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\):\s*(?<severity>error|warning)(?:\s+(?<code>[^:]+))?:\s*(?<message>.*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Clang = new(@"^(?<file>.+?):(?<line>\d+):(?<column>\d+):\s*(?<severity>fatal error|error|warning|note):\s*(?<message>.*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Java = new(@"^(?<file>.+?):(?<line>\d+):\s*(?<severity>error|warning):\s*(?<message>.*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Kotlin = new(@"^(?<prefix>[ew]):\s*(?<file>.+?):\s*\((?<line>\d+),\s*(?<column>\d+)\):\s*(?<severity>error|warning):\s*(?<message>.*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Unity = new(@"^(?<file>.+?)\((?<line>\d+),(?<column>\d+)\):\s*(?<severity>error|warning)\s*(?<code>[^:]*):\s*(?<message>.*)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static Diagnostic? Parse(string source, string line)
     {
         if (string.IsNullOrWhiteSpace(line)) return null;
-        var match = Msvc().Match(line);
-        if (!match.Success) match = Unity().Match(line);
+        var match = Msvc.Match(line);
+        if (!match.Success) match = Unity.Match(line);
         if (match.Success) return Create(source, line, match, "file", "line", "column", "severity", "code", "message");
-        match = Kotlin().Match(line);
+        match = Kotlin.Match(line);
         if (match.Success) return Create(source, line, match, "file", "line", "column", "severity", null, "message");
-        match = Clang().Match(line);
+        match = Clang.Match(line);
         if (match.Success) return Create(source, line, match, "file", "line", "column", "severity", null, "message");
-        match = Java().Match(line);
+        match = Java.Match(line);
         if (match.Success) return Create(source, line, match, "file", "line", null, "severity", null, "message");
         return null;
     }
