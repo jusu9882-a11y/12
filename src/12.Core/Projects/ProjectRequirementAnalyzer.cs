@@ -316,7 +316,7 @@ public static class ProjectRequirementAnalyzer
     {
         // Resolve only explicit Gradle version-catalog references. Dynamic expressions remain unknown.
         var aliases = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var referencePattern = $@"\\b{Regex.Escape(settingName)}(?:Version)?\\s*(?:=\\s*)?libs\\.versions\\.([A-Za-z0-9_.-]+)";
+        var referencePattern = $@"\b{Regex.Escape(settingName)}(?:Version)?\s*(?:=\s*)?libs\.versions\.([A-Za-z0-9_.-]+)";
         foreach (var file in gradleFiles)
         {
             try
@@ -345,7 +345,7 @@ public static class ProjectRequirementAnalyzer
                     continue;
                 }
                 if (!inVersions) continue;
-                var match = Regex.Match(line, @"^([A-Za-z0-9_.-]+)\\s*=\\s*(?:[\""'](\\d+)[\""']|(\\d+))(?:\\s*(?:#.*)?)$");
+                var match = Regex.Match(line, @"^([A-Za-z0-9_.-]+)\s*=\s*(?:[""'](\d+)[""']|(\d+))(?:\s*(?:#.*)?)$");
                 if (!match.Success || !aliases.Contains(match.Groups[1].Value)) continue;
                 var value = match.Groups[2].Success ? match.Groups[2].Value : match.Groups[3].Value;
                 if (int.TryParse(value, out var parsed)) return parsed;
