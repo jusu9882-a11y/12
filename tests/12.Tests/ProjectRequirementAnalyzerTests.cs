@@ -179,4 +179,30 @@ public sealed class ProjectRequirementAnalyzerTests
         }
     }
 
+
+    [Fact]
+    public void VerifiesEnabledUnrealPluginDescriptorsInProjectPluginsDirectory()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-unreal-plugin-check-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "Plugins", "ExamplePlugin"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "Game.uproject"),
+                """{"Plugins":[{"Name":"ExamplePlugin","Enabled":true}]}""");
+
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "unreal", new ToolchainConfiguration());
+            var pluginCheck = checks.Single(check => check.Name == "Unreal enabled plugins");
+            Assert.False(pluginCheck.Available);
+            Assert.Contains("ExamplePlugin", pluginCheck.Detail);
+
+            File.WriteAllText(Path.Combine(root, "Plugins", "ExamplePlugin", "ExamplePlugin.uplugin"), "{}");
+            checks = ProjectRequirementAnalyzer.Analyze(root, "unreal", new ToolchainConfiguration());
+            Assert.True(checks.Single(check => check.Name == "Unreal enabled plugins").Available);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
