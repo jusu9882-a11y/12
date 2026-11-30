@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="_12.Desktop.MainWindow" Title="12 — Native Development IDE" Width="1440" Height="900" MinWidth="1000" MinHeight="650" Background="#10141D">
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:avaloniaEdit="clr-namespace:AvaloniaEdit;assembly=AvaloniaEdit" x:Class="_12.Desktop.MainWindow" Title="12 — Native Development IDE" Width="1440" Height="900" MinWidth="1000" MinHeight="650" Background="#10141D">
   <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="260,*,300">
     <Border Grid.Row="0" Grid.ColumnSpan="3" Background="#171E2A" Padding="18,12" BorderBrush="#2A3547" BorderThickness="0,0,0,1">
       <DockPanel LastChildFill="True">
@@ -22,7 +22,7 @@
       <Border Background="#171E2A" Padding="14,9"><DockPanel><Button DockPanel.Dock="Right" Content="Format" Click="FormatDocument_Click" Padding="12,3"/><TextBlock x:Name="EditorTitleText" Text="Welcome to 12" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel></Border>
       <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Background="#171E2A"><StackPanel x:Name="EditorTabs" Orientation="Horizontal" Spacing="2" Margin="6,4"/></ScrollViewer>
       <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto" Margin="6,3"><TextBox x:Name="FindText" Watermark="Find in file..." Margin="0,0,5,0"/><TextBox x:Name="ReplaceText" Grid.Column="1" Watermark="Replace with..." Width="150" Margin="0,0,5,0"/><Button Grid.Column="2" Content="Find next" Click="FindNext_Click" Margin="0,0,5,0"/><Button Grid.Column="3" Content="Replace all" Click="ReplaceAll_Click"/></Grid>
-      <TextBox x:Name="EditorText" Grid.Row="3" IsReadOnly="True" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#D7E0EF" FontFamily="Cascadia Code,Consolas,monospace" FontSize="13" Padding="12"/>
+      <avaloniaEdit:TextEditor x:Name="EditorText" Grid.Row="3" IsReadOnly="True" ShowLineNumbers="True" FontFamily="Cascadia Code,Consolas,Menlo,monospace" FontSize="13" Background="#0D1118" Foreground="#D7E0EF" HorizontalScrollBarVisibility="Auto"/>
       <Grid Grid.Row="4" ColumnDefinitions="*,*">
         <Grid RowDefinitions="Auto,*,Auto">
           <TextBlock Text="INTEGRATED TERMINAL" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="8,6"/>
