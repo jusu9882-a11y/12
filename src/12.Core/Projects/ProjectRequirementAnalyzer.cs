@@ -29,14 +29,10 @@ public static class ProjectRequirementAnalyzer
         var wrapper = Path.Combine(root, wrapperName);
         var wrapperProperties = Path.Combine(root, "gradle", "wrapper", "gradle-wrapper.properties");
         var wrapperJar = Path.Combine(root, "gradle", "wrapper", "gradle-wrapper.jar");
-        var gradleFiles = Directory.EnumerateFiles(root, "*.gradle*", SearchOption.AllDirectories)
-            .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-                .Any(segment => segment.Equals("build", StringComparison.OrdinalIgnoreCase)
-                    || segment.Equals(".gradle", StringComparison.OrdinalIgnoreCase)
-                    || segment.Equals(".git", StringComparison.OrdinalIgnoreCase)))
-            .Take(200).ToArray();
+        var gradleFiles = EnumerateGradleFiles(root).ToArray();
         var scriptExists = gradleFiles.Length > 0 || File.Exists(wrapper);
         var compileSdk = FindIntegerSetting(gradleFiles, @"compileSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{2,3})");
+        var buildToolsVersion = FindStringSetting(gradleFiles, @"buildToolsVersion\s*(?:=\s*)?[\"'](\d+\.\d+\.\d+)[\"']");
         var sdkRoot = !string.IsNullOrWhiteSpace(toolchain.SdkPath)
             ? Environment.ExpandEnvironmentVariables(toolchain.SdkPath)
             : Environment.GetEnvironmentVariable("ANDROID_HOME") ?? Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT");
@@ -52,8 +48,50 @@ public static class ProjectRequirementAnalyzer
             new("Android compile SDK", compileSdk is null || platformAvailable, compileSdk is not null,
                 compileSdk is null ? "compileSdk was not detected as a literal integer; verify values supplied through variables or version catalogs."
                     : platformAvailable ? $"Android SDK platform android-{compileSdk.Value} is installed."
-                    : $"Project requests android-{compileSdk.Value}; install that SDK platform or correct the configured SDK path.")
+                    : $"Project requests android-{compileSdk.Value}; install that SDK platform or correct the configured SDK path."),
+            new("Android build tools", buildToolsVersion is null || (!string.IsNullOrWhiteSpace(sdkRoot)
+                    && Directory.Exists(Path.Combine(sdkRoot, "build-tools", buildToolsVersion))),
+                buildToolsVersion is not null,
+                buildToolsVersion is null ? "buildToolsVersion was not declared as a literal version; the Android Gradle Plugin may select it automatically."
+                    : !string.IsNullOrWhiteSpace(sdkRoot) && Directory.Exists(Path.Combine(sdkRoot, "build-tools", buildToolsVersion))
+                        ? $"Android Build Tools {buildToolsVersion} are installed."
+                        : $"Project requests Build Tools {buildToolsVersion}; install that version or correct the configured SDK path.")
         ];
+    }
+
+    private static IEnumerable<string> EnumerateGradleFiles(string root)
+    {
+        var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".git", ".gradle", "build", "node_modules", "vendor", "Pods", ".idea"
+        };
+        var pending = new Stack<(string Path, int Depth)>();
+        pending.Push((root, 0));
+        var count = 0;
+        while (pending.Count > 0 && count < 500)
+        {
+            var (directory, depth) = pending.Pop();
+            IEnumerable<string> files;
+            try { files = Directory.EnumerateFiles(directory, "*.gradle*").ToArray(); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            foreach (var file in files)
+            {
+                if (++count > 500) yield break;
+                yield return file;
+            }
+            if (depth >= 6) continue;
+            IEnumerable<string> children;
+            try { children = Directory.EnumerateDirectories(directory).ToArray(); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            foreach (var child in children)
+            {
+                var info = new DirectoryInfo(child);
+                if (skipped.Contains(info.Name) || (info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                pending.Push((child, depth + 1));
+            }
+        }
     }
 
     private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnreal(string root)
@@ -131,6 +169,21 @@ public static class ProjectRequirementAnalyzer
                     : !File.Exists(versionPath) ? "ProjectSettings/ProjectVersion.txt is missing; the project Editor version cannot be determined."
                     : "ProjectVersion.txt does not contain a recognized m_EditorVersion value.")
         ];
+    }
+
+    private static string? FindStringSetting(IEnumerable<string> files, string pattern)
+    {
+        foreach (var file in files)
+        {
+            try
+            {
+                var match = Regex.Match(File.ReadAllText(file), pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                if (match.Success) return match.Groups[1].Value;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        return null;
     }
 
     private static int? FindIntegerSetting(IEnumerable<string> files, string pattern)
