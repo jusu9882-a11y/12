@@ -45,8 +45,8 @@ public sealed class TerminalSession : IAsyncDisposable
         await _writeLock.WaitAsync(cancellationToken);
         try
         {
-            await process.StandardInput.WriteLineAsync(command.AsMemory(), cancellationToken);
-            await process.StandardInput.FlushAsync(cancellationToken);
+            await process.StandardInput.WriteLineAsync(command).WaitAsync(cancellationToken);
+            await process.StandardInput.FlushAsync().WaitAsync(cancellationToken);
         }
         finally { _writeLock.Release(); }
     }
@@ -70,7 +70,7 @@ public sealed class TerminalSession : IAsyncDisposable
     {
         try
         {
-            while (await reader.ReadLineAsync(cancellationToken) is { } line)
+            while (await reader.ReadLineAsync().WaitAsync(cancellationToken) is { } line)
                 OutputReceived?.Invoke(stream, line);
         }
         catch (OperationCanceledException) { }
