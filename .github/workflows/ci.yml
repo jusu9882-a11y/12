@@ -144,6 +144,41 @@ jobs:
             "$hash  $(Split-Path $file -Leaf)"
           }
           $lines | Set-Content -Path "artifacts/SHA256SUMS.txt" -Encoding ascii
+      - name: Smoke-test portable application startup
+        shell: pwsh
+        run: |
+          $extract = Join-Path $env:RUNNER_TEMP "12-portable-smoke"
+          Expand-Archive -Path "artifacts/12-windows-x64-portable.zip" -DestinationPath $extract -Force
+          $exe = Join-Path $extract "12.exe"
+          if (-not (Test-Path $exe)) { throw "Portable package is missing 12.exe" }
+          $process = Start-Process -FilePath $exe -WorkingDirectory $extract -PassThru
+          Start-Sleep -Seconds 8
+          $process.Refresh()
+          if ($process.HasExited) {
+            throw "Portable application exited during startup smoke test (exit code $($process.ExitCode))"
+          }
+          Stop-Process -Id $process.Id -Force
+      - name: Smoke-test installer, launch, and uninstall
+        shell: pwsh
+        run: |
+          $installDir = Join-Path $env:RUNNER_TEMP "12-installer-smoke"
+          $installer = (Resolve-Path "artifacts/12-windows-x64-setup.exe").Path
+          $install = Start-Process -FilePath $installer -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/DIR=$installDir") -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Silent installer failed with exit code $($install.ExitCode)" }
+          $exe = Join-Path $installDir "12.exe"
+          if (-not (Test-Path $exe)) { throw "Installer did not place 12.exe in the selected install directory" }
+          $app = Start-Process -FilePath $exe -WorkingDirectory $installDir -PassThru
+          Start-Sleep -Seconds 8
+          $app.Refresh()
+          if ($app.HasExited) {
+            throw "Installed application exited during startup smoke test (exit code $($app.ExitCode))"
+          }
+          Stop-Process -Id $app.Id -Force
+          $uninstaller = Join-Path $installDir "unins000.exe"
+          if (-not (Test-Path $uninstaller)) { throw "Installer did not create its uninstaller" }
+          $remove = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "Silent uninstall failed with exit code $($remove.ExitCode)" }
+          if (Test-Path $installDir) { throw "Uninstaller left the installation directory behind" }
       - name: Upload Windows 10/11 release packages
         uses: actions/upload-artifact@v4
         with:
