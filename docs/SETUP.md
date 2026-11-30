@@ -38,13 +38,13 @@ Install the Unity Editor version required by `ProjectVersion.txt` and the build 
 
 ## Current integration boundaries
 
-- Android Gradle build and ADB installation paths are implemented. Device enumeration parser and Logcat process streaming are available in adapter code; device UI and Logcat controls remain in progress.
+- Android Gradle builds, configured ADB device enumeration, inspector device selection, APK installation, and cancellable Logcat streaming are implemented. Installation requires an authorized device (`adb devices` state `device`) and an APK artifact from a successful build in the current IDE session; `.aab` files are not directly installable with `adb install`. Logcat's optional filter field accepts an ADB logcat filter expression such as `MyTag:D` or `*:E`.
 - UnrealBuildTool build and RunUAT packaging command paths are implemented. Generic deployment is deliberately reported unsupported until a platform-specific transport is configured.
 - Unity batch-mode build and a project-local build automation entry point are implemented. Unity deployment and editor-version/module discovery remain in progress.
 - The desktop shell opens/imports a detected project, edits workspace files in place, and invokes the selected native adapter build.
 - The editor uses AvaloniaEdit with TextMate syntax highlighting, multi-file tabs, save/dirty tracking, find/replace, and configured LSP features.
 - The integrated terminal and Git source-control panel are available. Git supports status, selected-file diff, staging, commit, push, and fast-forward-only pull. Pull is blocked when the worktree is dirty or editor tabs are open.
-- Device discovery and diagnostics are available in the inspector. The Logcat streaming service exists, but its full UI remains in progress.
+- The inspector provides ADB device discovery and selection, an install-latest-APK action, and a Logcat output panel with Start/Stop controls. Refreshing after a device disconnect stops an active Logcat process. Physical-device authorization, driver setup, and live streaming should still be verified on the target host.
 
 Git operations use the Git executable installed on the host and the credentials/remotes already configured in that repository. Pull uses --ff-only to avoid creating merge commits and is disabled while editor tabs are open. Push uses the current branch's configured upstream. Branch switching and conflict resolution are not yet provided by the IDE.
 
