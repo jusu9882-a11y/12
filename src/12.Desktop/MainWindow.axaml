@@ -68,6 +68,16 @@
         <DockPanel><TextBlock Text="CONNECTED DEVICES" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshDevices_Click"/></DockPanel>
         <TextBlock x:Name="DevicesStatusText" Text="Open an Android project to query ADB devices." Foreground="#9AAAC2" FontSize="11" TextWrapping="Wrap"/>
         <StackPanel x:Name="DeviceItems" Spacing="6"/>
+        <TextBlock x:Name="SelectedDeviceText" Text="No device selected" Foreground="#9AAAC2" FontSize="10" TextWrapping="Wrap"/>
+        <Button x:Name="DeployButton" Content="Install latest APK" Click="DeploySelectedDevice_Click" IsEnabled="False" HorizontalAlignment="Stretch"/>
+        <Border Height="1" Background="#2A3547" Margin="0,8"/>
+        <TextBlock Text="ANDROID LOGCAT" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold"/>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4">
+          <TextBox x:Name="LogcatFilterText" Watermark="Optional tag filter"/>
+          <Button Grid.Column="1" x:Name="StartLogcatButton" Content="Start" Click="StartLogcat_Click" IsEnabled="False" Padding="8,4"/>
+          <Button Grid.Column="2" x:Name="StopLogcatButton" Content="Stop" Click="StopLogcat_Click" IsEnabled="False" Padding="8,4"/>
+        </Grid>
+        <TextBox x:Name="LogcatOutputText" Height="150" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#C8D4E6" FontFamily="Cascadia Code,Consolas,monospace" FontSize="10"/>
         <Border Height="1" Background="#2A3547" Margin="0,8"/>
         <TextBlock Text="DIAGNOSTICS" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold"/>
         <TextBlock x:Name="DiagnosticsStatusText" Text="No diagnostics received." Foreground="#9AAAC2" FontSize="11" TextWrapping="Wrap"/>
