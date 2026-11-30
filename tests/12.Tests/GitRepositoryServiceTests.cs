@@ -50,7 +50,7 @@ public sealed class GitRepositoryServiceTests
         }
         finally
         {
-            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+            TryDeleteDirectory(root);
         }
     }
 
@@ -68,6 +68,22 @@ public sealed class GitRepositoryServiceTests
         {
             try { Directory.Delete(root, recursive: true); } catch (IOException) { }
         }
+    }
+
+    private static void TryDeleteDirectory(string root)
+    {
+        if (!Directory.Exists(root)) return;
+        try
+        {
+            foreach (var path in Directory.EnumerateFileSystemEntries(root, "*", SearchOption.AllDirectories))
+            {
+                try { File.SetAttributes(path, FileAttributes.Normal); } catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            Directory.Delete(root, recursive: true);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static async Task RunGitAsync(string workingDirectory, params string[] arguments)
