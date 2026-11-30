@@ -21,11 +21,22 @@ public sealed partial class MainWindow : Window
     private CancellationTokenSource? _buildCancellation;
     private string _currentDirectory = ".";
     private string? _openedFile;
+    private readonly Dictionary<string, EditorDocument> _documents = new(StringComparer.Ordinal);
+    private EditorDocument? _activeDocument;
+    private bool _loadingEditor;
+
+    private sealed class EditorDocument
+    {
+        public required string Path { get; init; }
+        public required string Text { get; set; }
+        public bool IsDirty { get; set; }
+    }
     private readonly TerminalSession _terminal = new();
 
     public MainWindow()
 {
     InitializeComponent();
+    EditorText.TextChanged += EditorText_TextChanged;
     _terminal.OutputReceived += (stream, line) => Dispatcher.UIThread.Post(() =>
         TerminalOutputText.Text += $"[{stream}] {line}{Environment.NewLine}");
     Closed += async (_, _) => await _terminal.DisposeAsync();
@@ -54,6 +65,10 @@ public sealed partial class MainWindow : Window
             _activeProject = new ProjectContext(projectRoot, configuration);
             _workspaceFiles = new WorkspaceFileService(projectRoot);
             _currentDirectory = ".";
+            _documents.Clear();
+            _activeDocument = null;
+            _openedFile = null;
+            EditorTabs.Children.Clear();
             WorkspaceNameText.Text = configuration.Project.Name;
             InspectorNameText.Text = configuration.Project.Name;
             InspectorDetailText.Text = $"Target: {configuration.Project.Target}\nRoot: {projectRoot}";
@@ -119,30 +134,109 @@ public sealed partial class MainWindow : Window
         if (_workspaceFiles is null) return;
         try
         {
-            var info = new FileInfo(Path.Combine(_workspaceFiles.Root, relativePath));
-            if (info.Length > 2 * 1024 * 1024)
+            if (!_documents.TryGetValue(relativePath, out var document))
             {
-                StatusText.Text = "File not opened · files larger than 2 MiB are excluded from the text editor.";
-                return;
+                var info = new FileInfo(Path.Combine(_workspaceFiles.Root, relativePath));
+                if (info.Length > 2 * 1024 * 1024)
+                {
+                    StatusText.Text = "File not opened · files larger than 2 MiB are excluded from the text editor.";
+                    return;
+                }
+                document = new EditorDocument { Path = relativePath, Text = await _workspaceFiles.ReadTextAsync(relativePath) };
+                _documents.Add(relativePath, document);
             }
-            var content = await _workspaceFiles.ReadTextAsync(relativePath);
-            _openedFile = relativePath;
-            EditorTitleText.Text = relativePath;
-            EditorText.Text = content;
-            EditorText.IsReadOnly = false;
-            SaveButton.IsEnabled = true;
-            StatusText.Text = $"Opened · {relativePath}";
+            ActivateDocument(document);
         }
         catch (Exception ex) { StatusText.Text = $"Could not open file · {ex.Message}"; }
     }
 
+    private void ActivateDocument(EditorDocument document)
+    {
+        if (_activeDocument is not null && !_loadingEditor)
+            _activeDocument.Text = EditorText.Text ?? string.Empty;
+
+        _activeDocument = document;
+        _openedFile = document.Path;
+        _loadingEditor = true;
+        EditorText.Text = document.Text;
+        EditorText.IsReadOnly = false;
+        _loadingEditor = false;
+        EditorTitleText.Text = document.Path + (document.IsDirty ? "  •  Modified" : string.Empty);
+        SaveButton.IsEnabled = true;
+        RenderEditorTabs();
+        StatusText.Text = $"Opened · {document.Path}";
+    }
+
+    private void EditorText_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        if (_loadingEditor || _activeDocument is null) return;
+        _activeDocument.Text = EditorText.Text ?? string.Empty;
+        _activeDocument.IsDirty = true;
+        EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
+        StatusText.Text = $"Unsaved changes · {_activeDocument.Path}";
+    }
+
+    private void RenderEditorTabs()
+    {
+        EditorTabs.Children.Clear();
+        foreach (var document in _documents.Values)
+        {
+            var tab = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 2 };
+            var select = new Button
+            {
+                Content = (document.IsDirty ? "● " : string.Empty) + Path.GetFileName(document.Path),
+                Padding = new Avalonia.Thickness(10, 5),
+                Background = ReferenceEquals(document, _activeDocument) ? Avalonia.Media.Brush.Parse("#293750") : Avalonia.Media.Brush.Parse("#1B2432"),
+                Foreground = Avalonia.Media.Brush.Parse("#D7E0EF")
+            };
+            select.Click += (_, _) => ActivateDocument(document);
+            var close = new Button { Content = "×", Padding = new Avalonia.Thickness(6, 5), Background = Avalonia.Media.Brushes.Transparent, Foreground = Avalonia.Media.Brush.Parse("#9AAAC2") };
+            close.Click += (_, _) => CloseDocument(document);
+            tab.Children.Add(select);
+            tab.Children.Add(close);
+            EditorTabs.Children.Add(tab);
+        }
+    }
+
+    private void CloseDocument(EditorDocument document)
+    {
+        if (document.IsDirty)
+        {
+            StatusText.Text = $"Cannot close {document.Path} · save its unsaved changes first.";
+            return;
+        }
+        _documents.Remove(document.Path);
+        if (ReferenceEquals(document, _activeDocument))
+        {
+            _activeDocument = null;
+            _openedFile = null;
+            var next = _documents.Values.LastOrDefault();
+            if (next is not null) ActivateDocument(next);
+            else
+            {
+                _loadingEditor = true;
+                EditorText.Text = string.Empty;
+                EditorText.IsReadOnly = true;
+                _loadingEditor = false;
+                EditorTitleText.Text = "Select a source file from Explorer";
+                SaveButton.IsEnabled = false;
+                RenderEditorTabs();
+            }
+        }
+        else RenderEditorTabs();
+    }
+
     private async void SaveFile_Click(object? sender, RoutedEventArgs e)
     {
-        if (_workspaceFiles is null || _openedFile is null) return;
+        if (_workspaceFiles is null || _activeDocument is null) return;
         try
         {
-            await _workspaceFiles.WriteTextAsync(_openedFile, EditorText.Text ?? string.Empty);
-            StatusText.Text = $"Saved · {_openedFile}";
+            _activeDocument.Text = EditorText.Text ?? string.Empty;
+            await _workspaceFiles.WriteTextAsync(_activeDocument.Path, _activeDocument.Text);
+            _activeDocument.IsDirty = false;
+            EditorTitleText.Text = _activeDocument.Path;
+            RenderEditorTabs();
+            StatusText.Text = $"Saved · {_activeDocument.Path}";
         }
         catch (Exception ex) { StatusText.Text = $"Save failed · {ex.Message}"; }
     }
