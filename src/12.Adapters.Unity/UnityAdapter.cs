@@ -1,0 +1,47 @@
+using _12.Core.Adapters;
+using _12.Core.Processes;
+
+namespace _12.Adapters.Unity;
+
+public sealed class UnityAdapter(ProcessRunner runner) : IProjectAdapter
+{
+    public string TargetType => "unity";
+    public Task<ProjectValidationResult> ValidateAsync(ProjectContext context, CancellationToken cancellationToken)
+    {
+        var errors = new List<string>(); var root = Path.GetFullPath(context.ProjectRoot);
+        if (!Directory.Exists(Path.Combine(root, "Assets")) || !Directory.Exists(Path.Combine(root, "ProjectSettings")) || !File.Exists(Path.Combine(root, "Packages", "manifest.json"))) errors.Add("Unity project markers are incomplete (Assets, ProjectSettings, Packages/manifest.json).");
+        var editor = ResolveEditor(context.Configuration.Toolchains.Unity.EditorPath);
+        if (string.IsNullOrWhiteSpace(editor) || !File.Exists(editor)) errors.Add("Unity Editor executable not found. Configure toolchains.unity.editorPath.");
+        return Task.FromResult(new ProjectValidationResult(errors.Count == 0, errors, []));
+    }
+
+    public async Task<BuildResult> BuildAsync(BuildRequest request, IProgress<BuildOutput>? output, CancellationToken cancellationToken)
+    {
+        var root = Path.GetFullPath(request.Project.ProjectRoot); var editor = ResolveEditor(request.Project.Configuration.Toolchains.Unity.EditorPath);
+        if (string.IsNullOrWhiteSpace(editor) || !File.Exists(editor)) return new(false, null, null, TimeSpan.Zero, "Unity Editor executable not found.");
+        var profile = request.Project.Configuration.BuildProfiles.TryGetValue(request.Profile, out var p) ? p : new Core.Projects.BuildProfile();
+        var target = request.Target ?? (string.IsNullOrWhiteSpace(profile.Platform) ? "StandaloneWindows64" : profile.Platform);
+        var outputPath = Path.Combine(root, "Builds", target, Path.GetFileName(root) + GetExtension(target));
+        var args = new List<string> { "-batchmode", "-quit", "-projectPath", root, "-executeMethod", "Twelve.Editor.BuildAutomation.PerformBuild", "-logFile", "-", "-12BuildTarget", target, "-12OutputPath", outputPath, "-12Configuration", profile.Configuration };
+        args.AddRange(profile.Arguments); if (request.AdditionalArguments is not null) args.AddRange(request.AdditionalArguments);
+        try
+        {
+            var result = await runner.RunAsync(new ProcessSpec(editor, args, root), output, cancellationToken);
+            var artifact = File.Exists(outputPath) ? outputPath : Directory.Exists(Path.GetDirectoryName(outputPath)) ? Directory.GetFiles(Path.GetDirectoryName(outputPath)!, "*", SearchOption.AllDirectories).FirstOrDefault() : null;
+            return new(result.ExitCode == 0 && artifact is not null, result.ExitCode, artifact, result.Duration, result.ExitCode == 0 ? artifact is null ? "Unity exited successfully but no output artifact was found." : null : "Unity batch build failed; inspect Editor log output.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, null, null, TimeSpan.Zero, ex.Message); }
+    }
+
+    public Task<DeployResult> DeployAsync(DeployRequest request, CancellationToken cancellationToken) => Task.FromResult(new DeployResult(false, request.DeviceId, "Unity deployment is platform-specific and is not yet available through this adapter."));
+    public Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<DeviceInfo>>([]);
+    public Task CleanAsync(ProjectContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    private static string? ResolveEditor(string configured)
+    {
+        if (!string.IsNullOrWhiteSpace(configured)) return Environment.ExpandEnvironmentVariables(configured);
+        var path = Environment.GetEnvironmentVariable("UNITY_EDITOR"); if (!string.IsNullOrWhiteSpace(path)) return path;
+        return null;
+    }
+    private static string GetExtension(string target) => target switch { "Android" => ".apk", "StandaloneWindows64" => ".exe", "StandaloneLinux64" => ".x86_64", "StandaloneOSX" => ".app", "iOS" => "", _ => ".build" };
+}
