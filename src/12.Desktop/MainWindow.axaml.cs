@@ -938,6 +938,44 @@ public sealed partial class MainWindow : Window
         StatusText.Text = $"Toolchain detection completed · {available}/{checks.Count} components found";
     }
 
+    private async void OpenProjectSettings_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null)
+        {
+            StatusText.Text = "Open a project before editing project settings.";
+            return;
+        }
+
+        var dialog = new ProjectSettingsWindow(_activeProject.Configuration);
+        var updated = await dialog.ShowDialog<ProjectConfiguration?>(this);
+        if (updated is null) return;
+
+        try
+        {
+            var configPath = Path.Combine(_activeProject.ProjectRoot, "12.project.json");
+            var validation = ProjectConfigurationValidator.Validate(updated, configPath);
+            if (!validation.IsValid)
+            {
+                StatusText.Text = "Project settings were not saved · " +
+                    string.Join("; ", validation.Errors.Select(issue => issue.Message));
+                return;
+            }
+
+            await updated.SaveAsync(configPath);
+            _activeProject = _activeProject with { Configuration = updated };
+            WorkspaceNameText.Text = updated.Project.Name;
+            InspectorNameText.Text = updated.Project.Name;
+            InspectorDetailText.Text = $"{updated.Project.Target} · {updated.Project.Description}";
+            PopulateBuildProfiles();
+            CleanButton.IsEnabled = CreateAdapter(updated.Project.Target) is not null;
+            StatusText.Text = "Project settings saved to 12.project.json.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Could not save project settings · {ex.Message}";
+        }
+    }
+
     private async void OpenToolchainSettings_Click(object? sender, RoutedEventArgs e)
     {
         if (_activeProject is null)
