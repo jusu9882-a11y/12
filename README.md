@@ -22,11 +22,11 @@
 - Unity adapter: Unity batch-mode builds using Unity's BuildPipeline; the integration script is installed without overwriting an existing project file.
 - Process execution with streamed stdout/stderr, captured output, and cancellation.
 - Diagnostic normalization and automated core/adapter/Git tests.
-- GitHub Actions CI for Windows and Linux restore, build, and test, plus Windows 10/11 x64 installer and portable-package publishing.
+- GitHub Actions CI for Windows and Linux restore, build, and test, plus Windows 10/11 x64 installer, Linux x64 Debian package, and portable-package publishing.
 
 ## Build and run
 
-See [docs/SETUP.md](docs/SETUP.md) for prerequisites and native toolchain configuration.
+See [docs/SETUP.md](docs/SETUP.md) for prerequisites and native toolchain configuration. See [docs/WINDOWS-COMPATIBILITY.md](docs/WINDOWS-COMPATIBILITY.md) and [docs/LINUX-COMPATIBILITY.md](docs/LINUX-COMPATIBILITY.md) for desktop packaging and OS support boundaries.
 
 ```sh
 dotnet restore 12.sln
