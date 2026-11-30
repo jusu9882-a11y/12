@@ -22,6 +22,19 @@ public static class ToolchainDetector
             : FindOnPath(javaName);
         if (!IsFile(java)) java = FindOnPath(javaName);
 
+        var ndk = ConfiguredOrEnvironment(android.NdkPath, "ANDROID_NDK_HOME", "ANDROID_NDK_ROOT");
+        var gradleName = OperatingSystem.IsWindows() ? "gradle.bat" : "gradle";
+        var gradle = ResolveExecutable(ConfiguredOrEnvironment(android.GradlePath, "GRADLE_HOME"), gradleName);
+        if (string.IsNullOrWhiteSpace(gradle))
+        {
+            var gradleHome = Environment.GetEnvironmentVariable("GRADLE_HOME");
+            if (!string.IsNullOrWhiteSpace(gradleHome))
+            {
+                var candidate = Path.Combine(Environment.ExpandEnvironmentVariables(gradleHome), "bin", gradleName);
+                if (File.Exists(candidate)) gradle = candidate;
+            }
+        }
+
         var unreal = configuration.Toolchains.Unreal;
         var engine = ConfiguredOrEnvironment(unreal.EnginePath, "UE_ROOT", "UNREAL_ENGINE_ROOT");
         var ubt = ResolveConfiguredTool(FirstConfigured(unreal.UnrealBuildToolPath), engine);
@@ -47,6 +60,10 @@ public static class ToolchainDetector
                 IsFile(adb) ? "Android Debug Bridge executable found." : "Install Android SDK Platform-Tools or configure toolchains.android.adbPath. Required for device discovery and deployment, not compilation.", Required: false),
             new("Java", IsFile(java), java,
                 IsFile(java) ? "Java executable found." : "Install a JDK and configure toolchains.android.javaHome or JAVA_HOME."),
+            new("Android NDK", !string.IsNullOrWhiteSpace(ndk) && Directory.Exists(ndk), ndk,
+                !string.IsNullOrWhiteSpace(ndk) && Directory.Exists(ndk) ? "NDK directory found." : "Optional for projects using native C/C++; configure toolchains.android.ndkPath or ANDROID_NDK_HOME / ANDROID_NDK_ROOT.", Required: false),
+            new("Gradle", IsFile(gradle), gradle,
+                IsFile(gradle) ? "Gradle executable found." : "Optional when the project includes a Gradle Wrapper; configure toolchains.android.gradlePath or install Gradle on PATH.", Required: false),
             new("Unreal Engine", !string.IsNullOrWhiteSpace(engine) && Directory.Exists(engine), engine,
                 !string.IsNullOrWhiteSpace(engine) && Directory.Exists(engine) ? "Engine directory found." : "Configure toolchains.unreal.enginePath or UE_ROOT."),
             new("UnrealBuildTool", IsFile(ubt), ubt,
@@ -63,7 +80,7 @@ public static class ToolchainDetector
         var checks = Detect(configuration);
         return target?.Trim().ToLowerInvariant() switch
         {
-            "android-native" => checks.Where(check => check.Name is "Android SDK" or "ADB" or "Java").ToArray(),
+            "android-native" => checks.Where(check => check.Name is "Android SDK" or "ADB" or "Java" or "Android NDK" or "Gradle").ToArray(),
             "unreal" => checks.Where(check => check.Name is "Unreal Engine" or "UnrealBuildTool" or "RunUAT").ToArray(),
             "unity" => checks.Where(check => check.Name == "Unity Editor").ToArray(),
             _ => checks
