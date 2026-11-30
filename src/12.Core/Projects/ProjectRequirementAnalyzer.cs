@@ -9,7 +9,7 @@ public static class ProjectRequirementAnalyzer
 {
     public static IReadOnlyList<ProjectRequirementCheck> Analyze(string projectRoot, string target, ToolchainConfiguration toolchains)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);
+        if (string.IsNullOrWhiteSpace(projectRoot)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(projectRoot));
         ArgumentNullException.ThrowIfNull(toolchains);
         var root = Path.GetFullPath(projectRoot);
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException(root);
