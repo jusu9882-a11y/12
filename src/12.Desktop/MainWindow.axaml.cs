@@ -1654,6 +1654,16 @@ public sealed partial class MainWindow : Window
 
         var assistant = new ChatAssistantWindow(_activeProject.ProjectRoot, _activeDocument?.Path);
         await assistant.ShowDialog(this);
+        if (_activeDocument is not null && _workspaceFiles is not null)
+        {
+            try
+            {
+                _activeDocument.Text = await _workspaceFiles.ReadTextAsync(_activeDocument.Path);
+                ActivateDocument(_activeDocument);
+                StatusText.Text = "Workspace assistant closed · active editor file refreshed from disk.";
+            }
+            catch (Exception ex) { StatusText.Text = $"Assistant closed · editor refresh failed: {ex.Message}"; }
+        }
     }
 
     private void Stop_Click(object? sender, RoutedEventArgs e) => _buildCancellation?.Cancel();
