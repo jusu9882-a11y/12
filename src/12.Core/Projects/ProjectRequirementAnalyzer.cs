@@ -312,6 +312,12 @@ public static class ProjectRequirementAnalyzer
     }
 
 
+    private static string NormalizeCatalogAlias(string alias)
+    {
+        var normalized = Regex.Replace(alias, @"([a-z0-9])([A-Z])", "$1-$2");
+        return normalized.Replace('.', '-').ToLowerInvariant();
+    }
+
     private static int? FindCatalogIntegerSetting(string root, IEnumerable<string> gradleFiles, string settingName)
     {
         // Resolve only explicit Gradle version-catalog references. Dynamic expressions remain unknown.
@@ -323,7 +329,7 @@ public static class ProjectRequirementAnalyzer
             {
                 var match = Regex.Match(RemoveGradleComments(File.ReadAllText(file)), referencePattern,
                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-                if (match.Success) aliases.Add(match.Groups[1].Value.Replace('.', '-'));
+                if (match.Success) aliases.Add(NormalizeCatalogAlias(match.Groups[1].Value));
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -346,7 +352,7 @@ public static class ProjectRequirementAnalyzer
                 }
                 if (!inVersions) continue;
                 var match = Regex.Match(line, @"^([A-Za-z0-9_.-]+)\s*=\s*(?:[""'](\d+)[""']|(\d+))(?:\s*(?:#.*)?)$");
-                if (!match.Success || !aliases.Contains(match.Groups[1].Value)) continue;
+                if (!match.Success || !aliases.Contains(NormalizeCatalogAlias(match.Groups[1].Value))) continue;
                 var value = match.Groups[2].Success ? match.Groups[2].Value : match.Groups[3].Value;
                 if (int.TryParse(value, out var parsed)) return parsed;
             }
