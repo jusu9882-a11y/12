@@ -168,7 +168,7 @@ public sealed class ProjectRequirementAnalyzerTests
         try
         {
             File.WriteAllText(Path.Combine(root, "app", "build.gradle"),
-                "// compileSdkVersion 35\\n/* minSdkVersion 21 */\\n// targetSdkVersion 34");
+                "// compileSdkVersion 35\n/* minSdkVersion 21 */\n// targetSdkVersion 34");
             var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
             var compile = checks.Single(check => check.Name == "Android compile SDK");
             var levels = checks.Single(check => check.Name == "Android SDK levels");
@@ -342,7 +342,7 @@ public sealed class ProjectRequirementAnalyzerTests
             File.WriteAllText(Path.Combine(root, "app", "build.gradle.kts"),
                 "android { compileSdk = libs.versions.compileSdk.get(); defaultConfig { minSdk = providers.gradleProperty(\\"minSdk\\").get().toInt(); targetSdk = libs.versions.targetSdk.get().toInt() } }");
             File.WriteAllText(Path.Combine(root, "gradle", "libs.versions.toml"),
-                "[versions]\\ncompileSdk = \\"35.+\\"\\ntargetSdk = \\"34.0\\"\\n");
+                "[versions]\ncompileSdk = \\"35.+\\"\ntargetSdk = \\"34.0\\"\n");
 
             var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
             var compile = checks.Single(check => check.Name == "Android compile SDK");
