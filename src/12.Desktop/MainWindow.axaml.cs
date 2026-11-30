@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window
             InspectorDetailText.Text = $"Target: {configuration.Project.Target}\nRoot: {projectRoot}";
             StatusText.Text = $"Workspace loaded · {projectRoot}";
             BuildOutputText.Text = $"Opened {configuration.Project.Name}{Environment.NewLine}Target: {configuration.Project.Target}{Environment.NewLine}Root: {projectRoot}{Environment.NewLine}";
-            BuildButton.IsEnabled = !string.IsNullOrWhiteSpace(configuration.Project.Target);
+            BuildButton.IsEnabled = !string.IsNullOrWhiteSpace(configuration.Project.Target) && configuration.BuildProfiles.Count > 0;
             await RefreshExplorerAsync();
             _gitRepository = new GitRepositoryService(projectRoot);
             await RefreshGitAsync();

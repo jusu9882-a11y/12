@@ -20,7 +20,7 @@ public sealed class BuildProfileSettingsWindow : Window
 
     public BuildProfileSettingsWindow(IReadOnlyDictionary<string, BuildProfile> profiles)
     {
-        _profiles = new Dictionary<string, BuildProfile>(profiles, StringComparer.OrdinalIgnoreCase);
+        _profiles = profiles.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
         Title = "12 · Build Profiles";
         Width = 620;
         Height = 680;
