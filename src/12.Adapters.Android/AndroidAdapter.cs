@@ -55,7 +55,7 @@ public sealed class AndroidAdapter(ProcessRunner runner) : IProjectAdapter
 
     public async Task<DeployResult> DeployAsync(DeployRequest request, string adbExecutable, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(adbExecutable);
+        if (string.IsNullOrWhiteSpace(adbExecutable)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(adbExecutable));
         var apk = request.ArtifactPath;
         if (string.IsNullOrWhiteSpace(apk) || !File.Exists(apk)) return new(false, request.DeviceId, "APK artifact does not exist.");
         try
@@ -75,7 +75,7 @@ public sealed class AndroidAdapter(ProcessRunner runner) : IProjectAdapter
 
     public async Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(string adbExecutable, CancellationToken cancellationToken)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(adbExecutable);
+        if (string.IsNullOrWhiteSpace(adbExecutable)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(adbExecutable));
         var capture = await runner.RunCaptureAsync(new ProcessSpec(adbExecutable, ["devices", "-l"], Environment.CurrentDirectory), cancellationToken);
         if (capture.Result.ExitCode != 0) throw new InvalidOperationException($"ADB devices failed with exit code {capture.Result.ExitCode}: {capture.StandardError}");
         return ParseDevices(capture.StandardOutput);
