@@ -244,9 +244,17 @@ public sealed class ProjectRequirementAnalyzerTests
             Assert.False(pluginCheck.Available);
             Assert.Contains("ExamplePlugin", pluginCheck.Detail);
 
-            File.WriteAllText(Path.Combine(root, "Plugins", "ExamplePlugin", "ExamplePlugin.uplugin"), "{}");
+            var pluginDescriptor = Path.Combine(root, "Plugins", "ExamplePlugin", "ExamplePlugin.uplugin");
+            File.WriteAllText(pluginDescriptor, "{}");
             checks = ProjectRequirementAnalyzer.Analyze(root, "unreal", new ToolchainConfiguration());
             Assert.True(checks.Single(check => check.Name == "Unreal enabled plugins").Available);
+
+            File.WriteAllText(pluginDescriptor, "{ invalid");
+            checks = ProjectRequirementAnalyzer.Analyze(root, "unreal", new ToolchainConfiguration());
+            var invalidPluginCheck = checks.Single(check => check.Name == "Unreal enabled plugins");
+            Assert.False(invalidPluginCheck.Available);
+            Assert.Contains("ExamplePlugin", invalidPluginCheck.Detail);
+            Assert.Contains("invalid JSON", invalidPluginCheck.Detail);
         }
         finally
         {
