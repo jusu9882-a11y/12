@@ -30,9 +30,9 @@ public sealed class GitRepositoryServiceTests
 
             var status = await git.GetStatusAsync();
             Assert.Equal(2, status.Changes.Count);
-            Assert.Contains(status.Changes, item => item.Path == "source file.txt");
+            Assert.True(status.Changes.Any(item => item.Path == "source file.txt"), string.Join(" | ", status.Changes));
             Assert.Equal(" M", status.Changes.Single(item => item.Path == "source file.txt").Status);
-            Assert.Contains(status.Changes, item => item.Path == "new file.txt" && item.IsUntracked);
+            Assert.True(status.Changes.Any(item => item.Path == "new file.txt" && item.IsUntracked), string.Join(" | ", status.Changes));
 
             var diff = await git.GetDiffAsync("source file.txt");
             Assert.True(diff.Success, diff.StandardError);
@@ -40,13 +40,13 @@ public sealed class GitRepositoryServiceTests
 
             await git.StageAsync("source file.txt");
             var staged = await git.GetStatusAsync();
-            Assert.Contains(staged.Changes, item => item.Path == "source file.txt" && item.IsStaged);
+            Assert.True(staged.Changes.Any(item => item.Path == "source file.txt" && item.IsStaged), string.Join(" | ", staged.Changes));
 
             var commit = await git.CommitAsync("update tracked source");
             Assert.True(commit.Success, commit.StandardError);
             var afterCommit = await git.GetStatusAsync();
-            Assert.DoesNotContain(afterCommit.Changes, item => item.Path == "source file.txt");
-            Assert.Contains(afterCommit.Changes, item => item.Path == "new file.txt");
+            Assert.False(afterCommit.Changes.Any(item => item.Path == "source file.txt"), string.Join(" | ", afterCommit.Changes));
+            Assert.True(afterCommit.Changes.Any(item => item.Path == "new file.txt"), string.Join(" | ", afterCommit.Changes));
         }
         finally
         {
