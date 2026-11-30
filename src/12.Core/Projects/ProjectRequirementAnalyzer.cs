@@ -17,7 +17,7 @@ public static class ProjectRequirementAnalyzer
         return target.Trim().ToLowerInvariant() switch
         {
             "android-native" => AnalyzeAndroid(root, toolchains.Android),
-            "unreal" => AnalyzeUnreal(root),
+            "unreal" => AnalyzeUnreal(root, toolchains.Unreal),
             "unity" => AnalyzeUnity(root),
             _ => []
         };
@@ -107,7 +107,7 @@ public static class ProjectRequirementAnalyzer
         }
     }
 
-    private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnreal(string root)
+    private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnreal(string root, UnrealToolchain toolchain)
     {
         var descriptor = Directory.EnumerateFiles(root, "*.uproject", SearchOption.TopDirectoryOnly).FirstOrDefault();
         var hasContent = Directory.Exists(Path.Combine(root, "Content"));
@@ -132,19 +132,41 @@ public static class ProjectRequirementAnalyzer
             checks.Add(new("Unreal engine association", true, false,
                 string.IsNullOrWhiteSpace(association) ? "No EngineAssociation is declared in the .uproject descriptor."
                     : $"Project declares EngineAssociation '{association}'. Confirm the installed engine matches this association."));
-            var enabledPlugins = 0;
+            var enabledPlugins = new List<string>();
+            var unnamedEnabledPlugins = 0;
             if (json.TryGetProperty("Plugins", out var plugins) && plugins.ValueKind == JsonValueKind.Array)
             {
                 foreach (var plugin in plugins.EnumerateArray())
                 {
-                    if (plugin.ValueKind == JsonValueKind.Object
-                        && plugin.TryGetProperty("Enabled", out var enabled)
-                        && enabled.ValueKind == JsonValueKind.True) enabledPlugins++;
+                    if (plugin.ValueKind != JsonValueKind.Object
+                        || !plugin.TryGetProperty("Enabled", out var enabled)
+                        || enabled.ValueKind != JsonValueKind.True) continue;
+                    if (plugin.TryGetProperty("Name", out var name) && name.ValueKind == JsonValueKind.String
+                        && !string.IsNullOrWhiteSpace(name.GetString())) enabledPlugins.Add(name.GetString()!);
+                    else unnamedEnabledPlugins++;
                 }
             }
-            checks.Add(new("Unreal plugin declarations", true, false,
-                enabledPlugins == 0 ? "No explicitly enabled project plugins were found."
-                    : $"{enabledPlugins} enabled project plugin(s) declared. Plugin availability is engine-dependent and must be verified by the build."));
+            var pluginRoots = new List<string> { Path.Combine(root, "Plugins") };
+            if (!string.IsNullOrWhiteSpace(toolchain.EnginePath))
+            {
+                var enginePath = Environment.ExpandEnvironmentVariables(toolchain.EnginePath);
+                pluginRoots.Add(Path.Combine(enginePath, "Engine", "Plugins"));
+                pluginRoots.Add(Path.Combine(enginePath, "Plugins"));
+            }
+            var pluginDescriptors = EnumerateUnrealPluginDescriptors(pluginRoots).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var missingPlugins = enabledPlugins.Where(name => !pluginDescriptors.Contains(name)).ToArray();
+            var canVerifyPlugins = pluginRoots.Any(Directory.Exists);
+            checks.Add(new("Unreal enabled plugins",
+                enabledPlugins.Count == 0 || !canVerifyPlugins || missingPlugins.Length == 0,
+                enabledPlugins.Count > 0,
+                enabledPlugins.Count == 0 && unnamedEnabledPlugins == 0
+                    ? "No explicitly enabled project plugins were found."
+                    : !canVerifyPlugins
+                        ? $"{enabledPlugins.Count} enabled plugin(s) declared, but no project Plugins directory or configured engine plugin directory is available to verify them."
+                        : missingPlugins.Length > 0
+                            ? $"Enabled plugin descriptor(s) not found: {string.Join(", ", missingPlugins)}."
+                            : $"{enabledPlugins.Count} enabled plugin descriptor(s) found."
+                        + (unnamedEnabledPlugins > 0 ? $" {unnamedEnabledPlugins} enabled plugin declaration(s) have no Name and could not be checked." : "")));
         }
         catch (JsonException ex)
         {
@@ -159,6 +181,45 @@ public static class ProjectRequirementAnalyzer
             checks.Add(new("Unreal project descriptor JSON", false, true, $"Could not read the .uproject file: {ex.Message}"));
         }
         return checks;
+    }
+
+
+    private static IEnumerable<string> EnumerateUnrealPluginDescriptors(IEnumerable<string> roots)
+    {
+        var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".git", "Binaries", "Intermediate", "Saved", "DerivedDataCache"
+        };
+        var pending = new Stack<(string Path, int Depth)>();
+        foreach (var root in roots.Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase))
+            pending.Push((root, 0));
+
+        var count = 0;
+        while (pending.Count > 0 && count < 2000)
+        {
+            var (directory, depth) = pending.Pop();
+            IEnumerable<string> files;
+            try { files = Directory.EnumerateFiles(directory, "*.uplugin").ToArray(); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            foreach (var file in files)
+            {
+                if (++count > 2000) yield break;
+                yield return Path.GetFileNameWithoutExtension(file);
+            }
+
+            if (depth >= 8) continue;
+            IEnumerable<string> children;
+            try { children = Directory.EnumerateDirectories(directory).ToArray(); }
+            catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            foreach (var child in children)
+            {
+                var info = new DirectoryInfo(child);
+                if (skipped.Contains(info.Name) || (info.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+                pending.Push((child, depth + 1));
+            }
+        }
     }
 
     private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnity(string root)
