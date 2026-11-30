@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><RootNamespace>_12.Adapters.Unreal</RootNamespace><AssemblyName>12.Adapters.Unreal</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../12.Core/12.Core.csproj" /></ItemGroup></Project>
