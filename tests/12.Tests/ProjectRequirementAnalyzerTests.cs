@@ -39,6 +39,36 @@ public sealed class ProjectRequirementAnalyzerTests
     }
 
     [Fact]
+    public void ReadsUnityEditorVersionFromProjectSettings()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-unity-version-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "ProjectSettings"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "ProjectSettings", "ProjectVersion.txt"),
+                "m_EditorVersion: 2022.3.21f1\nm_EditorVersionWithRevision: 2022.3.21f1 (revision)");
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "unity", new ToolchainConfiguration());
+            Assert.Contains("2022.3.21f1", checks.Single(check => check.Name == "Unity editor version").Detail);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void ReportsMalformedUnrealProjectDescriptor()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-unreal-descriptor-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "Broken.uproject"), "{ invalid");
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "unreal", new ToolchainConfiguration());
+            Assert.False(checks.Single(check => check.Name == "Unreal project descriptor JSON").Available);
+            Assert.True(checks.Single(check => check.Name == "Unreal project descriptor JSON").Required);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public void ReportsMissingUnityProjectMarkers()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-unity-requirements-" + Guid.NewGuid().ToString("N"));
@@ -46,9 +76,10 @@ public sealed class ProjectRequirementAnalyzerTests
         try
         {
             var checks = ProjectRequirementAnalyzer.Analyze(root, "unity", new ToolchainConfiguration());
-            Assert.Equal(3, checks.Count);
+            Assert.Equal(4, checks.Count);
             Assert.All(checks, check => Assert.False(check.Available));
-            Assert.All(checks, check => Assert.True(check.Required));
+            Assert.All(checks.Take(3), check => Assert.True(check.Required));
+            Assert.False(checks.Single(check => check.Name == "Unity editor version").Required);
         }
         finally
         {
