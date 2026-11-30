@@ -33,9 +33,9 @@ public sealed class GitRepositoryService
 
     public async Task<GitRepositoryStatus> GetStatusAsync(CancellationToken cancellationToken = default)
     {
-        var result = await RunAsync(["status", "--porcelain=v1", "--branch", "--untracked-files=all"], cancellationToken);
+        var result = await RunAsync(["status", "--porcelain=v1", "--branch", "--untracked-files=all", "-z"], cancellationToken);
         EnsureSuccess(result, "Could not read Git status");
-        var lines = result.StandardOutput.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        var lines = result.StandardOutput.Split('\0');
         var branch = "unknown";
         string? tracking = null;
         var changes = new List<GitFileChange>();
@@ -61,6 +61,7 @@ public sealed class GitRepositoryService
             if (renameSeparator >= 0) path = path[(renameSeparator + 4)..];
             var untracked = status == "??";
             changes.Add(new GitFileChange(path, status, !untracked && status[0] != ' ', untracked));
+            if (status.Contains('R') || status.Contains('C')) i++;
         }
         return new GitRepositoryStatus(branch, changes, tracking);
     }
