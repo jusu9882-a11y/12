@@ -112,7 +112,7 @@ public sealed class GitRepositoryService
         var names = await RunAsync(["remote"], cancellationToken);
         EnsureSuccess(names, "Could not list Git remotes");
         var remotes = new List<GitRemoteEntry>();
-        foreach (var name in names.StandardOutput.Split('\\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var name in names.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var fetch = await RunAsync(["remote", "get-url", name], cancellationToken);
             EnsureSuccess(fetch, $"Could not read fetch URL for remote '{name}'");
