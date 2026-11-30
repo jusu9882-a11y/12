@@ -868,6 +868,8 @@ public sealed partial class MainWindow : Window
             }
             var status = await _gitRepository.GetStatusAsync();
             GitBranchText.Text = "Branch · " + status.Branch;
+            GitBranchSelector.ItemsSource = await _gitRepository.GetLocalBranchesAsync();
+            GitBranchSelector.SelectedItem = status.Branch;
             GitStatusText.Text = status.IsClean
                 ? "Working tree clean"
                 : $"{status.Changes.Count} changed file(s)" + (status.TrackingSummary is null ? string.Empty : " · " + status.TrackingSummary);
@@ -901,6 +903,56 @@ public sealed partial class MainWindow : Window
             GitBranchText.Text = "Git unavailable";
             GitStatusText.Text = ex.Message;
         }
+    }
+
+    private string? SelectedGitBranch() => GitBranchSelector.SelectedItem?.ToString();
+
+    private async void CreateGitBranch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null) return;
+        var name = GitBranchName.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name)) { GitStatusText.Text = "Enter a branch name first."; return; }
+        try { await _gitRepository.CreateBranchAsync(name); GitBranchName.Text = string.Empty; GitStatusText.Text = $"Created and switched to '{name}'."; await RefreshGitAsync(); }
+        catch (Exception ex) { GitStatusText.Text = $"Branch creation failed · {ex.Message}"; }
+    }
+
+    private async void SwitchGitBranch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null || SelectedGitBranch() is not { Length: > 0 } branch) return;
+        try { await _gitRepository.SwitchBranchAsync(branch); GitStatusText.Text = $"Switched to '{branch}'."; await RefreshExplorerAsync(); await RefreshGitAsync(); }
+        catch (Exception ex) { GitStatusText.Text = $"Branch switch blocked · {ex.Message}"; }
+    }
+
+    private async void DeleteGitBranch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null || SelectedGitBranch() is not { Length: > 0 } branch) return;
+        try { await _gitRepository.DeleteBranchAsync(branch); GitStatusText.Text = $"Deleted merged branch '{branch}'."; await RefreshGitAsync(); }
+        catch (Exception ex) { GitStatusText.Text = $"Branch deletion blocked · {ex.Message}"; }
+    }
+
+    private async void MergeGitBranch_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null || SelectedGitBranch() is not { Length: > 0 } branch) return;
+        try
+        {
+            var result = await _gitRepository.MergeBranchAsync(branch);
+            BuildOutputText.Text = result.StandardOutput + result.StandardError;
+            if (result.Success) GitStatusText.Text = $"Merged '{branch}'.";
+            else
+            {
+                var conflicts = await _gitRepository.GetConflictedFilesAsync();
+                GitStatusText.Text = conflicts.Count == 0 ? $"Merge failed · {result.StandardError.Trim()}" : "Resolve conflicted files, stage each resolution, then commit: " + string.Join(", ", conflicts);
+            }
+            await RefreshExplorerAsync(); await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Merge failed · {ex.Message}"; }
+    }
+
+    private async void AbortGitMerge_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null) return;
+        try { await _gitRepository.AbortMergeAsync(); GitStatusText.Text = "Merge aborted."; await RefreshExplorerAsync(); await RefreshGitAsync(); }
+        catch (Exception ex) { GitStatusText.Text = $"Could not abort merge · {ex.Message}"; }
     }
 
     private async void RefreshGit_Click(object? sender, RoutedEventArgs e)
