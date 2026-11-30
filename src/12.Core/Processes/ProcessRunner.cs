@@ -65,7 +65,7 @@ public sealed class ProcessRunner
 
     private static async Task PumpAsync(StreamReader reader, string stream, IProgress<Adapters.BuildOutput>? output, CancellationToken cancellationToken)
     {
-        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        while (await reader.ReadLineAsync().WaitAsync(cancellationToken) is { } line)
             output?.Report(new(DateTimeOffset.UtcNow, stream, line));
     }
 }
