@@ -32,7 +32,7 @@ public static class ProjectRequirementAnalyzer
         var gradleFiles = EnumerateGradleFiles(root).ToArray();
         var scriptExists = gradleFiles.Length > 0 || File.Exists(wrapper);
         var compileSdk = FindIntegerSetting(gradleFiles, @"compileSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{2,3})");
-        var buildToolsVersion = FindStringSetting(gradleFiles, @"buildToolsVersion\s*(?:=\s*)?[\"'](\d+\.\d+\.\d+)[\"']");
+        var buildToolsVersion = FindStringSetting(gradleFiles, @"buildToolsVersion\s*(?:=\s*)?[""'](\d+\.\d+\.\d+)[""']");
         var sdkRoot = !string.IsNullOrWhiteSpace(toolchain.SdkPath)
             ? Environment.ExpandEnvironmentVariables(toolchain.SdkPath)
             : Environment.GetEnvironmentVariable("ANDROID_HOME") ?? Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT");
