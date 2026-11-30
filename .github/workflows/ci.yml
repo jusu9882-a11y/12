@@ -26,6 +26,89 @@ jobs:
       - name: Test
         run: dotnet test 12.sln --configuration Release --no-build
 
+  linux-package:
+    name: Linux x64 portable archive and Debian package
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore Linux x64 runtime
+        run: dotnet restore src/12.Desktop/12.Desktop.csproj -r linux-x64
+      - name: Publish self-contained Linux x64 application
+        run: dotnet publish src/12.Desktop/12.Desktop.csproj --configuration Release --no-restore -r linux-x64 --self-contained true -p:PublishSingleFile=false -o artifacts/linux-x64
+      - name: Prepare portable archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/portable/12
+          cp -a artifacts/linux-x64/. artifacts/portable/12/
+          chmod +x artifacts/portable/12/12
+          cat > artifacts/portable/12/README-LINUX.txt <<'EOF'
+          12 — Linux x64 portable build
+
+          Extract the complete directory and run:
+            ./12
+
+          This is a self-contained .NET application. Native desktop libraries
+          supplied by the Linux distribution are still required. See the
+          project documentation for supported desktop prerequisites.
+          EOF
+          tar -C artifacts/portable -czf artifacts/12-linux-x64-portable.tar.gz 12
+      - name: Build Debian package
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$PWD/artifacts/deb-root"
+          install -d "$root/opt/12" "$root/usr/bin" "$root/usr/share/applications"
+          cp -a artifacts/linux-x64/. "$root/opt/12/"
+          chmod 0755 "$root/opt/12/12"
+          cat > "$root/usr/bin/12" <<'EOF'
+          #!/bin/sh
+          exec /opt/12/12 "$@"
+          EOF
+          chmod 0755 "$root/usr/bin/12"
+          cat > "$root/usr/share/applications/12.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=12 IDE
+          Comment=Cross-platform native IDE for Android, Unreal Engine, and Unity projects
+          Exec=12
+          Icon=applications-development
+          Terminal=false
+          Categories=Development;IDE;
+          StartupNotify=true
+          EOF
+          install -d artifacts/deb-root/DEBIAN
+          cat > "$root/DEBIAN/control" <<'EOF'
+          Package: twelve-ide
+          Version: 0.1.0
+          Section: devel
+          Priority: optional
+          Architecture: amd64
+          Maintainer: JUSU TECH TEAM
+          Depends: libfontconfig1, libfreetype6, libglib2.0-0, libice6, libsm6, libx11-6, libxext6, libxfixes3, libxi6, libxrandr2, libxcursor1, libxinerama1, libxrender1, libxkbcommon0, libwayland-client0, libwayland-cursor0, libegl1, libgl1
+          Description: 12 cross-platform native desktop IDE
+           Desktop project orchestrator for Android, Unreal Engine and Unity.
+          EOF
+          dpkg-deb --build --root-owner-group "$root" artifacts/12-linux-x64.deb
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          cd artifacts
+          sha256sum 12-linux-x64-portable.tar.gz 12-linux-x64.deb > SHA256SUMS-linux.txt
+      - name: Upload Linux release packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: 12-linux-x64
+          path: |
+            artifacts/12-linux-x64-portable.tar.gz
+            artifacts/12-linux-x64.deb
+            artifacts/SHA256SUMS-linux.txt
+          if-no-files-found: error
+
   windows-modern-package:
     name: Windows 10/11 x64 installer and portable package
     runs-on: windows-latest
