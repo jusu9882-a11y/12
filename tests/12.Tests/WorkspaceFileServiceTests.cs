@@ -44,13 +44,13 @@ public sealed class WorkspaceFileServiceTests
     }
 
     [Fact]
-    public void RejectsAbsoluteAndParentTraversalPaths()
+    public async Task RejectsAbsoluteAndParentTraversalPaths()
     {
         var root = CreateWorkspace();
         try
         {
             var service = new WorkspaceFileService(root);
-            Assert.Throws<UnauthorizedAccessException>(() => service.GetEntriesAsync(".."));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(async () => await service.GetEntriesAsync(".."));
             Assert.Throws<UnauthorizedAccessException>(() => service.GetRelativePath(Path.GetTempPath()));
         }
         finally { Directory.Delete(root, recursive: true); }
