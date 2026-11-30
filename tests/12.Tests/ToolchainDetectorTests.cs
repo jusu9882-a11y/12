@@ -21,7 +21,7 @@ public sealed class ToolchainDetectorTests
         Assert.Equal(expectedCount, checks.Count);
         Assert.All(checks, check => Assert.True(target switch
         {
-            "android-native" => check.Name is "Android SDK" or "ADB" or "Java",
+            "android-native" => check.Name is "Android SDK" or "ADB" or "Java" or "Android NDK" or "Gradle",
             "unreal" => check.Name is "Unreal Engine" or "UnrealBuildTool" or "RunUAT",
             "unity" => check.Name == "Unity Editor",
             _ => false
