@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using _12.Core.Projects;
 using _12.Core.Workspace;
 
@@ -28,14 +27,9 @@ public sealed partial class MainWindow : Window
                 configuration = new ProjectConfiguration { Project = new ProjectMetadata { Name = Path.GetFileName(projectRoot), Target = type, Root = "." } };
                 await configuration.SaveAsync(configPath);
             }
-            StatusText.Text = $"Workspace loaded · {configuration.Project.Name} · {configuration.Project.Target}";
-            await new ContentDialog { Title = "Project opened", Content = $"Project: {configuration.Project.Name}\nTarget: {(string.IsNullOrWhiteSpace(configuration.Project.Target) ? "Not detected" : configuration.Project.Target)}\nRoot: {projectRoot}\n\n12.project.json is stored alongside the native project files.", CloseButtonText = "OK" }.ShowAsync(new Window());
+            StatusText.Text = $"Workspace loaded · {configuration.Project.Name} · {configuration.Project.Target} · {projectRoot}";
         }
-        catch (Exception ex)
-        {
-            StatusText.Text = "Project open failed";
-            await new ContentDialog { Title = "Unable to open project", Content = ex.Message, CloseButtonText = "Close" }.ShowAsync(this);
-        }
+        catch (Exception ex) { StatusText.Text = $"Project open failed · {ex.Message}"; }
     }
 
     private void InitializeComponent() => Avalonia.Markup.Xaml.AvaloniaXamlLoader.Load(this);
