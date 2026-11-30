@@ -116,6 +116,7 @@ public sealed partial class MainWindow : Window
                     RenderDiagnostics(language, notification["params"]);
             });
             _activeProject = new ProjectContext(projectRoot, configuration);
+            PopulateBuildProfiles();
             _workspaceFiles = new WorkspaceFileService(projectRoot);
             _currentDirectory = ".";
             _documents.Clear();
@@ -1193,11 +1194,17 @@ public sealed partial class MainWindow : Window
     private async void Build_Click(object? sender, RoutedEventArgs e)
     {
         if (_activeProject is null) { StatusText.Text = "Open a supported project before building."; return; }
+        var profileName = BuildProfileSelector.SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(profileName) || !_activeProject.Configuration.BuildProfiles.ContainsKey(profileName))
+        {
+            StatusText.Text = "Select a valid build profile before building.";
+            return;
+        }
         var adapter = CreateAdapter(_activeProject.Configuration.Project.Target);
         if (adapter is null) { StatusText.Text = "Unsupported project target. Supported targets: android-native, unreal, unity."; return; }
         _buildCancellation?.Dispose();
         _buildCancellation = new CancellationTokenSource();
-        BuildButton.IsEnabled = false; StopButton.IsEnabled = true; BuildOutputText.Text = "Starting native build...\n";
+        BuildButton.IsEnabled = false; StopButton.IsEnabled = true; BuildOutputText.Text = $"Starting native build · profile: {profileName}...\n";
         try
         {
             var validation = await adapter.ValidateAsync(_activeProject, _buildCancellation.Token);
@@ -1205,19 +1212,69 @@ public sealed partial class MainWindow : Window
             foreach (var warning in validation.Warnings) BuildOutputText.Text += $"WARNING: {warning}\n";
             if (!validation.IsValid) { StatusText.Text = "Build blocked · toolchain validation failed"; return; }
             var progress = new Progress<BuildOutput>(item => BuildOutputText.Text += $"[{item.Stream}] {item.Text}\n");
-            var result = await adapter.BuildAsync(new BuildRequest(_activeProject, "debug"), progress, _buildCancellation.Token);
+            var result = await adapter.BuildAsync(new BuildRequest(_activeProject, profileName), progress, _buildCancellation.Token);
             _lastBuildArtifactPath = result.Succeeded && !string.IsNullOrWhiteSpace(result.ArtifactPath) &&
                 Path.GetExtension(result.ArtifactPath).Equals(".apk", StringComparison.OrdinalIgnoreCase)
                 ? result.ArtifactPath : null;
             DeployButton.IsEnabled = _selectedAndroidDevice is { State: "device" } &&
                 !string.IsNullOrWhiteSpace(_lastBuildArtifactPath);
-            StatusText.Text = result.Succeeded ? $"Build succeeded · {result.Duration.TotalSeconds:F1}s" : $"Build failed · {result.Error ?? $"exit code {result.ExitCode}"}";
+            StatusText.Text = result.Succeeded ? $"Build succeeded · {profileName} · {result.Duration.TotalSeconds:F1}s" : $"Build failed · {result.Error ?? $"exit code {result.ExitCode}"}";
             BuildOutputText.Text += $"\n{StatusText.Text}\n";
             if (!string.IsNullOrWhiteSpace(result.ArtifactPath)) BuildOutputText.Text += $"Artifact: {result.ArtifactPath}\n";
         }
         catch (OperationCanceledException) { StatusText.Text = "Build cancelled."; BuildOutputText.Text += "\nBuild cancelled.\n"; }
         catch (Exception ex) { StatusText.Text = $"Build error · {ex.Message}"; BuildOutputText.Text += $"\n{ex}\n"; }
         finally { BuildButton.IsEnabled = true; StopButton.IsEnabled = false; }
+    }
+
+    private void PopulateBuildProfiles()
+    {
+        BuildProfileSelector.Items.Clear();
+        if (_activeProject is null)
+        {
+            BuildProfileSelector.IsEnabled = false;
+            BuildProfilesButton.IsEnabled = false;
+            return;
+        }
+
+        foreach (var profile in _activeProject.Configuration.BuildProfiles.Keys.OrderBy(key => key, StringComparer.OrdinalIgnoreCase))
+            BuildProfileSelector.Items.Add(profile);
+
+        var selected = _activeProject.Configuration.BuildProfiles.Keys
+            .FirstOrDefault(key => key.Equals("debug", StringComparison.OrdinalIgnoreCase))
+            ?? _activeProject.Configuration.BuildProfiles.Keys.FirstOrDefault();
+        BuildProfileSelector.SelectedItem = selected;
+        BuildProfileSelector.IsEnabled = BuildProfileSelector.Items.Count > 0;
+        BuildProfilesButton.IsEnabled = true;
+        BuildButton.IsEnabled = !string.IsNullOrWhiteSpace(_activeProject.Configuration.Project.Target) && BuildProfileSelector.Items.Count > 0;
+    }
+
+    private async void ManageBuildProfiles_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null)
+        {
+            StatusText.Text = "Open a project before managing build profiles.";
+            return;
+        }
+
+        var dialog = new BuildProfileSettingsWindow(_activeProject.Configuration.BuildProfiles);
+        var profiles = await dialog.ShowDialog<Dictionary<string, BuildProfile>?>(this);
+        if (profiles is null) return;
+
+        try
+        {
+            if (profiles.Count == 0) throw new InvalidOperationException("At least one build profile is required.");
+            var updatedConfiguration = _activeProject.Configuration with { BuildProfiles = profiles };
+            var configPath = Path.Combine(_activeProject.ProjectRoot, "12.project.json");
+            await updatedConfiguration.SaveAsync(configPath);
+            _activeProject = _activeProject with { Configuration = updatedConfiguration };
+            PopulateBuildProfiles();
+            StatusText.Text = $"Saved {profiles.Count} build profile(s) to 12.project.json.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"Could not save build profiles · {ex.Message}";
+        }
     }
 
     private void Stop_Click(object? sender, RoutedEventArgs e) => _buildCancellation?.Cancel();

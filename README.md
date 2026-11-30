@@ -48,3 +48,8 @@ dotnet run --project src/12.Desktop/12.Desktop.csproj
 The editor's advanced language features depend on the capabilities of the separately installed and configured language server. No language-server binaries are bundled. Git supports local inspection, diff, staging, commit, push, and fast-forward-only pull; branch management is future work. The Android deployment path is implemented through ADB for APK artifacts built in the current IDE session; App Bundles (.aab) cannot be installed directly with `adb install`. The inspector now provides device selection, APK installation, and cancellable Logcat streaming. ADB authorization and physical-device behavior still require end-to-end testing on a host with the Android SDK and a connected device. Unreal and Unity deployment still require target-specific deployment work. Each engine integration requires its corresponding SDK or editor installation and still needs real-world integration testing.
 
 **One workspace. Three native development ecosystems. Zero engine rewrites.**
+
+
+## Build profiles
+
+Use the profile selector beside **Build** to choose a project-specific configuration. Open **Profiles** to create, edit, rename, or delete profiles. Each profile stores a build configuration, an optional target platform, and additional native-tool arguments (one argument per line). Arguments are passed directly to the adapter process and are not interpreted by a shell. Profile changes are saved to the `buildProfiles` section of `12.project.json` without replacing other project settings. At least one profile must remain.
