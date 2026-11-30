@@ -57,6 +57,8 @@ public sealed partial class MainWindow : Window
     private IReadOnlyList<BuildArtifact> _buildArtifacts = [];
     private BuildResult? _lastBuildResult;
     private string? _lastBuildProfile;
+    private readonly BuildHistoryService _buildHistoryService = new();
+    private IReadOnlyList<BuildHistoryEntry> _buildHistory = [];
 
     public MainWindow()
 {
@@ -97,6 +99,7 @@ public sealed partial class MainWindow : Window
         _buildArtifacts = [];
         _lastBuildResult = null;
         _lastBuildProfile = null;
+        _buildHistory = [];
         BuildResultsButton.IsEnabled = false;
         DeployButton.IsEnabled = false;
         SelectedDeviceText.Text = "No device selected";
@@ -124,6 +127,23 @@ public sealed partial class MainWindow : Window
                     RenderDiagnostics(language, notification["params"]);
             });
             _activeProject = new ProjectContext(projectRoot, configuration);
+            try
+            {
+                _buildHistory = await _buildHistoryService.LoadAsync(projectRoot);
+                if (_buildHistory.FirstOrDefault() is { } latest)
+                {
+                    _lastBuildResult = latest.Result;
+                    _lastBuildProfile = latest.Profile;
+                    _buildArtifacts = latest.Artifacts;
+                    _lastBuildArtifactPath = latest.Artifacts.FirstOrDefault(item => item.Kind == BuildArtifactKind.AndroidApk)?.FullPath;
+                    BuildResultsButton.IsEnabled = true;
+                }
+            }
+            catch (Exception historyError)
+            {
+                _buildHistory = [];
+                StatusText.Text = $"Workspace loaded; build history unavailable · {historyError.Message}";
+            }
             PopulateBuildProfiles();
             _workspaceFiles = new WorkspaceFileService(projectRoot);
             _currentDirectory = ".";
@@ -1224,7 +1244,18 @@ public sealed partial class MainWindow : Window
             _lastBuildResult = result;
             _lastBuildProfile = profileName;
             _buildArtifacts = BuildArtifactService.Discover(_activeProject, result);
-            BuildResultsButton.IsEnabled = true;
+            var historyEntry = new BuildHistoryEntry(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow,
+                _activeProject.Configuration.Project.Target, profileName, result, _buildArtifacts.ToArray());
+            try
+            {
+                _buildHistory = await _buildHistoryService.AppendAsync(_activeProject.ProjectRoot, historyEntry);
+            }
+            catch (Exception historyError)
+            {
+                _buildHistory = new[] { historyEntry }.Concat(_buildHistory).Take(BuildHistoryService.MaximumEntries).ToArray();
+                BuildOutputText.Text += $"[history] Persistence failed · {historyError.Message}{Environment.NewLine}";
+            }
+            BuildResultsButton.IsEnabled = _buildHistory.Count > 0;
             _lastBuildArtifactPath = result.Succeeded && !string.IsNullOrWhiteSpace(result.ArtifactPath) &&
                 Path.GetExtension(result.ArtifactPath).Equals(".apk", StringComparison.OrdinalIgnoreCase)
                 ? result.ArtifactPath : null;
@@ -1241,20 +1272,28 @@ public sealed partial class MainWindow : Window
 
     private async void ShowBuildResults_Click(object? sender, RoutedEventArgs e)
     {
-        if (_activeProject is null || _lastBuildResult is null)
+        if (_activeProject is null || _buildHistory.Count == 0)
         {
-            StatusText.Text = "Run a build before opening build results.";
+            StatusText.Text = "No build history is available for this workspace yet.";
             return;
         }
 
-        var window = new BuildResultsWindow(_buildArtifacts, _lastBuildResult, _lastBuildProfile ?? "Unknown", artifact =>
+        var window = new BuildResultsWindow(_buildHistory, artifact =>
         {
             _lastBuildArtifactPath = artifact.FullPath;
             DeployButton.IsEnabled = _selectedAndroidDevice is { State: "device" };
             StatusText.Text = DeployButton.IsEnabled
                 ? $"Selected APK for installation · {artifact.Name}"
                 : $"Selected APK · connect and authorize an Android device to install {artifact.Name}";
-            DevicesStatusText.Text = "APK selected from Build Results. Choose an authorized device, then install.";
+            DevicesStatusText.Text = "APK selected from Build History. Choose an authorized device, then install.";
+        }, entry =>
+        {
+            _lastBuildResult = entry.Result;
+            _lastBuildProfile = entry.Profile;
+            _buildArtifacts = entry.Artifacts;
+            _lastBuildArtifactPath = entry.Artifacts.FirstOrDefault(item => item.Kind == BuildArtifactKind.AndroidApk)?.FullPath;
+            DeployButton.IsEnabled = _selectedAndroidDevice is { State: "device" } &&
+                !string.IsNullOrWhiteSpace(_lastBuildArtifactPath);
         });
         await window.ShowDialog(this);
     }

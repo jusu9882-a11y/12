@@ -13,7 +13,7 @@ public sealed class WorkspaceFileService
 {
     private static readonly HashSet<string> IgnoredDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".git", ".vs", ".idea", "bin", "obj", "Library", "Temp", "Logs", "Build", "Builds", "node_modules"
+        ".git", ".vs", ".idea", ".12", "bin", "obj", "Library", "Temp", "Logs", "Build", "Builds", "node_modules"
     };
 
     private readonly string _root;

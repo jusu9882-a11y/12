@@ -1,150 +1,24 @@
 using System.Diagnostics;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Layout;
-using Avalonia.Media;
-using _12.Core.Adapters;
-using _12.Core.Build;
-
+using Avalonia; using Avalonia.Controls; using Avalonia.Layout; using Avalonia.Media; using _12.Core.Build;
 namespace _12.Desktop;
-
 public sealed class BuildResultsWindow : Window
 {
-    private readonly IReadOnlyList<BuildArtifact> _artifacts;
-    private readonly ListBox _list = new();
-    private readonly TextBlock _details = new();
-    private readonly Button _useForInstall = new() { Content = "Use APK for Install", IsEnabled = false };
-    private readonly Action<BuildArtifact>? _onUseApk;
-
-    public BuildResultsWindow(IReadOnlyList<BuildArtifact> artifacts, BuildResult result, string profile, Action<BuildArtifact>? onUseApk = null)
-    {
-        _artifacts = artifacts;
-        _onUseApk = onUseApk;
-        Title = "12 — Build Results";
-        Width = 820;
-        Height = 560;
-        MinWidth = 620;
-        MinHeight = 420;
-        Background = Brush.Parse("#10141D");
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-
-        var status = new TextBlock
-        {
-            Text = $"{(result.Succeeded ? "BUILD SUCCEEDED" : "BUILD FAILED")}  ·  Profile: {profile}  ·  {result.Duration.TotalSeconds:F1}s  ·  Exit: {result.ExitCode?.ToString() ?? "unknown"}",
-            Foreground = Brush.Parse(result.Succeeded ? "#75D6A3" : "#FF9A9A"),
-            FontWeight = FontWeight.Bold,
-            Margin = new Thickness(0, 0, 0, 8)
-        };
-        var error = new TextBlock
-        {
-            Text = result.Error ?? string.Empty,
-            Foreground = Brush.Parse("#D7A6A6"),
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 0, 0, 8)
-        };
-        _list.ItemsSource = artifacts.Select(FormatArtifact).ToArray();
-        _list.SelectionChanged += (_, _) => UpdateDetails();
-        _list.Background = Brush.Parse("#151B26");
-        _list.Foreground = Brush.Parse("#D7E0EF");
-        _list.MinHeight = 180;
-        _details.Text = artifacts.Count == 0
-            ? "No recognized build outputs were found in the configured output locations."
-            : "Select an artifact to inspect its path and metadata.";
-        _details.Foreground = Brush.Parse("#9AAAC2");
-        _details.TextWrapping = TextWrapping.Wrap;
-
-        var copy = new Button { Content = "Copy path", IsEnabled = false };
-        var open = new Button { Content = "Open containing folder", IsEnabled = false };
-        copy.Click += async (_, _) =>
-        {
-            if (SelectedArtifact() is { } artifact && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-                await clipboard.SetTextAsync(artifact.FullPath);
-        };
-        open.Click += (_, _) =>
-        {
-            if (SelectedArtifact() is { } artifact)
-                OpenContainingFolder(artifact);
-        };
-        _list.SelectionChanged += (_, _) =>
-        {
-            var selected = SelectedArtifact();
-            copy.IsEnabled = selected is not null;
-            open.IsEnabled = selected is not null;
-            _useForInstall.IsEnabled = selected?.Kind == BuildArtifactKind.AndroidApk && _onUseApk is not null;
-        };
-        _useForInstall.Click += (_, _) =>
-        {
-            if (SelectedArtifact() is { Kind: BuildArtifactKind.AndroidApk } artifact)
-            {
-                _onUseApk?.Invoke(artifact);
-                Close();
-            }
-        };
-
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 8,
-            Children = { _useForInstall, copy, open, new Button { Content = "Close" } }
-        };
-        var close = buttons.Children.OfType<Button>().Last();
-        close.Click += (_, _) => Close();
-
-        Content = new Border
-        {
-            Padding = new Thickness(18),
-            Child = new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    new TextBlock { Text = "BUILD RESULTS", Foreground = Brush.Parse("#8FA0BA"), FontSize = 11, FontWeight = FontWeight.Bold },
-                    status,
-                    error,
-                    new TextBlock { Text = $"Artifacts found: {artifacts.Count}", Foreground = Brush.Parse("#D7E0EF"), FontWeight = FontWeight.SemiBold },
-                    _list,
-                    _details,
-                    buttons
-                }
-            }
-        };
-    }
-
-    private BuildArtifact? SelectedArtifact()
-    {
-        var index = _list.SelectedIndex;
-        return index >= 0 && index < _artifacts.Count ? _artifacts[index] : null;
-    }
-
-    private void UpdateDetails()
-    {
-        if (SelectedArtifact() is not { } artifact) return;
-        var size = artifact.IsDirectory ? "Directory" : $"{artifact.SizeBytes:N0} bytes";
-        _details.Text = $"{artifact.FullPath}{Environment.NewLine}{artifact.Kind}  ·  {size}  ·  Modified {artifact.LastModified.ToLocalTime():g}";
-    }
-
-    private static string FormatArtifact(BuildArtifact artifact)
-    {
-        var kind = artifact.Kind.ToString();
-        var size = artifact.IsDirectory ? "directory" : $"{artifact.SizeBytes:N0} B";
-        return $"{kind}  ·  {artifact.Name}  ·  {size}";
-    }
-
-    private static void OpenContainingFolder(BuildArtifact artifact)
-    {
-        var folder = artifact.IsDirectory ? artifact.FullPath : Path.GetDirectoryName(artifact.FullPath);
-        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return;
-        var (file, args) = OperatingSystem.IsWindows()
-            ? ("explorer", new[] { folder })
-            : OperatingSystem.IsMacOS()
-                ? ("open", new[] { folder })
-                : ("xdg-open", new[] { folder });
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = file,
-            UseShellExecute = false,
-            ArgumentList = { args[0] }
-        });
-    }
+ private readonly IReadOnlyList<BuildHistoryEntry> _history; private readonly ComboBox _selector=new(){MinWidth=300}; private readonly ListBox _list=new(); private readonly TextBlock _status=new(),_error=new(),_details=new(),_count=new(); private readonly Button _install=new(){Content="Use APK for Install",IsEnabled=false}; private readonly Action<BuildArtifact>? _use; private readonly Action<BuildHistoryEntry>? _select; private BuildHistoryEntry? _entry;
+ public BuildResultsWindow(IReadOnlyList<BuildHistoryEntry> history,Action<BuildArtifact>? onUseApk=null,Action<BuildHistoryEntry>? onSelectBuild=null)
+ {
+  _history=history.OrderByDescending(x=>x.CompletedAt).ToArray();_use=onUseApk;_select=onSelectBuild;Title="12 — Build Results";Width=860;Height=620;MinWidth=650;MinHeight=460;Background=Brush.Parse("#10141D");WindowStartupLocation=WindowStartupLocation.CenterOwner;
+  _selector.ItemsSource=_history.Select(x=>$"{x.CompletedAt.ToLocalTime():g} · {(x.Result.Succeeded?"Success":"Failed")} · {x.Target} · {x.Profile}").ToArray();_selector.SelectionChanged+=(_,_)=>SelectEntry(_selector.SelectedIndex);
+  _list.Background=Brush.Parse("#151B26");_list.Foreground=Brush.Parse("#D7E0EF");_list.MinHeight=190;_list.SelectionChanged+=(_,_)=>UpdateArtifact();
+  _status.Foreground=Brush.Parse("#75D6A3");_status.FontWeight=FontWeight.Bold;_error.Foreground=Brush.Parse("#D7A6A6");_error.TextWrapping=TextWrapping.Wrap;_details.Foreground=Brush.Parse("#9AAAC2");_details.TextWrapping=TextWrapping.Wrap;_count.Foreground=Brush.Parse("#D7E0EF");
+  var copy=new Button{Content="Copy path",IsEnabled=false};var open=new Button{Content="Open containing folder",IsEnabled=false};copy.Click+=async(_,_)=>{if(SelectedArtifact() is {} a&&TopLevel.GetTopLevel(this)?.Clipboard is {} cb)await cb.SetTextAsync(a.FullPath);};open.Click+=(_,_)=>{if(SelectedArtifact() is {} a)OpenFolder(a);};
+  _install.Click+=(_,_)=>{if(SelectedArtifact() is {Kind:BuildArtifactKind.AndroidApk} a)_use?.Invoke(a);};
+  _list.SelectionChanged+=(_,_)=>{var a=SelectedArtifact();copy.IsEnabled=a is not null;open.IsEnabled=a is not null;_install.IsEnabled=a?.Kind==BuildArtifactKind.AndroidApk&&_use is not null;};
+  var close=new Button{Content="Close"};close.Click+=(_,_)=>Close();var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Spacing=8,Children={_install,copy,open,close}};
+  Content=new Border{Padding=new Thickness(18),Child=new StackPanel{Spacing=9,Children={new TextBlock{Text="BUILD HISTORY",Foreground=Brush.Parse("#8FA0BA"),FontSize=11,FontWeight=FontWeight.Bold},new TextBlock{Text="Select a previous build",Foreground=Brush.Parse("#D7E0EF")},_selector,_status,_error,_count,_list,_details,buttons}}};
+  if(_history.Count>0)_selector.SelectedIndex=0;
+ }
+ private void SelectEntry(int i){if(i<0||i>=_history.Count)return;_entry=_history[i];var r=_entry.Result;_status.Text=$"{(r.Succeeded?"BUILD SUCCEEDED":"BUILD FAILED")} · {_entry.Target} · Profile: {_entry.Profile} · {r.Duration.TotalSeconds:F1}s · Exit: {r.ExitCode?.ToString()??"unknown"} · {_entry.CompletedAt.ToLocalTime():g}";_status.Foreground=Brush.Parse(r.Succeeded?"#75D6A3":"#FF9A9A");_error.Text=r.Error??"";_list.ItemsSource=_entry.Artifacts.Select(a=>$"{a.Kind} · {a.Name} · {(a.IsDirectory?"directory":$"{a.SizeBytes:N0} B")}").ToArray();_list.SelectedIndex=-1;_count.Text=$"Artifacts found: {_entry.Artifacts.Length}";_details.Text=_entry.Artifacts.Length==0?"No existing recognized artifacts are available for this build.":"Select an artifact to inspect its path and metadata." ;_select?.Invoke(_entry);}
+ private BuildArtifact? SelectedArtifact()=>_entry is not null&&_list.SelectedIndex>=0&&_list.SelectedIndex<_entry.Artifacts.Length?_entry.Artifacts[_list.SelectedIndex]:null;
+ private void UpdateArtifact(){if(SelectedArtifact() is not{} a)return;_details.Text=$"{a.FullPath}{Environment.NewLine}{a.Kind} · {(a.IsDirectory?"Directory":$"{a.SizeBytes:N0} bytes")} · Modified {a.LastModified.ToLocalTime():g}";}
+ private static void OpenFolder(BuildArtifact a){var folder=a.IsDirectory?a.FullPath:Path.GetDirectoryName(a.FullPath);if(string.IsNullOrWhiteSpace(folder)||!Directory.Exists(folder))return;var exe=OperatingSystem.IsWindows()?"explorer":OperatingSystem.IsMacOS()?"open":"xdg-open";Process.Start(new ProcessStartInfo{FileName=exe,UseShellExecute=false,ArgumentList={folder}});}
 }
