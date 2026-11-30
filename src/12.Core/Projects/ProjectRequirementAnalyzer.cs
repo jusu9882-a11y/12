@@ -203,11 +203,16 @@ public static class ProjectRequirementAnalyzer
                 pluginRoots.Add(Path.Combine(enginePath, "Engine", "Plugins"));
                 pluginRoots.Add(Path.Combine(enginePath, "Plugins"));
             }
-            var pluginDescriptors = EnumerateUnrealPluginDescriptors(pluginRoots).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var missingPlugins = enabledPlugins.Where(name => !pluginDescriptors.Contains(name)).ToArray();
+            var pluginDescriptors = EnumerateUnrealPluginDescriptors(pluginRoots)
+                .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(group => group.Key, group => group.First().Path, StringComparer.OrdinalIgnoreCase);
+            var missingPlugins = enabledPlugins.Where(name => !pluginDescriptors.ContainsKey(name)).ToArray();
+            var invalidPlugins = enabledPlugins
+                .Where(name => pluginDescriptors.TryGetValue(name, out var path) && !IsValidUnrealPluginDescriptor(path))
+                .ToArray();
             var canVerifyPlugins = pluginRoots.Any(Directory.Exists);
             checks.Add(new("Unreal enabled plugins",
-                enabledPlugins.Count == 0 || !canVerifyPlugins || missingPlugins.Length == 0,
+                enabledPlugins.Count == 0 || !canVerifyPlugins || (missingPlugins.Length == 0 && invalidPlugins.Length == 0),
                 enabledPlugins.Count > 0,
                 enabledPlugins.Count == 0 && unnamedEnabledPlugins == 0
                     ? "No explicitly enabled project plugins were found."
@@ -215,7 +220,9 @@ public static class ProjectRequirementAnalyzer
                         ? $"{enabledPlugins.Count} enabled plugin(s) declared, but no project Plugins directory or configured engine plugin directory is available to verify them."
                         : missingPlugins.Length > 0
                             ? $"Enabled plugin descriptor(s) not found: {string.Join(", ", missingPlugins)}."
-                            : $"{enabledPlugins.Count} enabled plugin descriptor(s) found."
+                            : invalidPlugins.Length > 0
+                                ? $"Enabled plugin descriptor(s) contain invalid JSON or a non-object root: {string.Join(", ", invalidPlugins)}."
+                                : $"{enabledPlugins.Count} enabled plugin descriptor(s) found and parsed."
                         + (unnamedEnabledPlugins > 0 ? $" {unnamedEnabledPlugins} enabled plugin declaration(s) have no Name and could not be checked." : "")));
         }
         catch (JsonException ex)
@@ -265,7 +272,19 @@ public static class ProjectRequirementAnalyzer
         catch (JsonException) { return null; }
     }
 
-    private static IEnumerable<string> EnumerateUnrealPluginDescriptors(IEnumerable<string> roots)
+    private static bool IsValidUnrealPluginDescriptor(string path)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(path));
+            return document.RootElement.ValueKind == JsonValueKind.Object;
+        }
+        catch (JsonException) { return false; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    private static IEnumerable<(string Name, string Path)> EnumerateUnrealPluginDescriptors(IEnumerable<string> roots)
     {
         var skipped = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -286,7 +305,7 @@ public static class ProjectRequirementAnalyzer
             foreach (var file in files)
             {
                 if (++count > 2000) yield break;
-                yield return Path.GetFileNameWithoutExtension(file);
+                yield return (Path.GetFileNameWithoutExtension(file), file);
             }
 
             if (depth >= 8) continue;
