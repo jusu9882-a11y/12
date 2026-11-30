@@ -10,7 +10,7 @@ public static class ProjectConfigurationRecovery
         ProjectConfiguration replacement,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(configurationPath);
+        if (string.IsNullOrWhiteSpace(configurationPath)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(configurationPath));
         ArgumentNullException.ThrowIfNull(replacement);
 
         var fullPath = Path.GetFullPath(configurationPath);
