@@ -19,11 +19,13 @@ public sealed class LanguageServerClient : IAsyncDisposable
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement?>> _pending = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Task _readerTask;
+    private readonly Task _stderrTask;
     private long _nextId;
     private bool _disposed;
 
     public event EventHandler<JsonElement>? NotificationReceived;
     public event EventHandler<Exception>? TransportError;
+    public event Action<string>? StandardErrorReceived;
 
     public bool IsRunning => !_disposed && !_process.HasExited;
 
@@ -33,6 +35,7 @@ public sealed class LanguageServerClient : IAsyncDisposable
         _input = process.StandardInput.BaseStream;
         _output = process.StandardOutput.BaseStream;
         _readerTask = Task.Run(ReadMessagesAsync);
+        _stderrTask = Task.Run(ReadStandardErrorAsync);
     }
 
     public static LanguageServerClient Start(string executable, IEnumerable<string>? arguments = null, string? workingDirectory = null, IReadOnlyDictionary<string, string>? environment = null)
@@ -76,10 +79,7 @@ public sealed class LanguageServerClient : IAsyncDisposable
             await WriteMessageAsync(message, cancellationToken).ConfigureAwait(false);
             return await completion.Task.ConfigureAwait(false);
         }
-        finally
-        {
-            _pending.TryRemove(id, out _);
-        }
+        finally { _pending.TryRemove(id, out _); }
     }
 
     public Task NotifyAsync(string method, JsonNode? parameters = null, CancellationToken cancellationToken = default)
@@ -158,9 +158,7 @@ public sealed class LanguageServerClient : IAsyncDisposable
                         pending.TrySetResult(root.TryGetProperty("result", out var result) ? result.Clone() : (JsonElement?)null);
                 }
                 else if (root.TryGetProperty("method", out _))
-                {
                     NotificationReceived?.Invoke(this, root.Clone());
-                }
             }
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
@@ -177,11 +175,25 @@ public sealed class LanguageServerClient : IAsyncDisposable
         }
     }
 
+    private async Task ReadStandardErrorAsync()
+    {
+        try
+        {
+            while (!_lifetime.IsCancellationRequested)
+            {
+                var line = await _process.StandardError.ReadLineAsync(_lifetime.Token).ConfigureAwait(false);
+                if (line is null) break;
+                StandardErrorReceived?.Invoke(line);
+            }
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (ObjectDisposedException) when (_lifetime.IsCancellationRequested) { }
+    }
+
     private static async Task<Dictionary<string, string>?> ReadHeadersAsync(Stream stream, CancellationToken cancellationToken)
     {
         var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var line = new List<byte>();
-        var matched = 0;
         while (true)
         {
             var one = new byte[1];
@@ -201,13 +213,11 @@ public sealed class LanguageServerClient : IAsyncDisposable
                 var separator = text.IndexOf(':');
                 if (separator <= 0) throw new InvalidDataException("Malformed language server header.");
                 headers[text[..separator].Trim()] = text[(separator + 1)..].Trim();
-                matched = 0;
             }
             else
             {
                 line.Add(value);
                 if (line.Count > 8192) throw new InvalidDataException("Language server header is too large.");
-                matched++;
             }
         }
     }
@@ -243,7 +253,8 @@ public sealed class LanguageServerClient : IAsyncDisposable
             }
         }
         catch (InvalidOperationException) { }
-        try { await _readerTask.ConfigureAwait(false); } catch (OperationCanceledException) { }
+        try { await Task.WhenAll(_readerTask, _stderrTask).ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
         foreach (var pending in _pending.Values) pending.TrySetCanceled();
         _process.Dispose();
         _writeLock.Dispose();
