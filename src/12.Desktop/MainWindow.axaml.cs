@@ -21,7 +21,9 @@ public sealed partial class MainWindow : Window
     private async void OpenProject_Click(object? sender, RoutedEventArgs e)
     {
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open native project", AllowMultiple = false });
-        if (folders.Count == 0 || !folders[0].TryGetLocalPath(out var path) || path is null) return;
+        if (folders.Count == 0) return;
+        var path = folders[0].TryGetLocalPath();
+        if (path is null) return;
         try
         {
             var discovered = ProjectDiscovery.Discover(path);
