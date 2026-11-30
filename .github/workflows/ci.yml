@@ -26,6 +26,51 @@ jobs:
       - name: Test
         run: dotnet test 12.sln --configuration Release --no-build
 
+  windows-modern-package:
+    name: Windows 10/11 x64 installer and portable package
+    runs-on: windows-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore Windows x64 runtime
+        run: dotnet restore src/12.Desktop/12.Desktop.csproj -r win-x64
+      - name: Publish self-contained Windows x64 application
+        run: dotnet publish src/12.Desktop/12.Desktop.csproj --configuration Release --no-restore -r win-x64 --self-contained true -p:PublishSingleFile=false -o artifacts/windows-modern-x64
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup compiler was not found at $iscc" }
+          & $iscc "/DMyAppVersion=0.1.0" "/DPublishDir=$((Resolve-Path 'artifacts/windows-modern-x64').Path)" "packaging/windows/12.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+      - name: Create portable ZIP and SHA-256 checksums
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "artifacts/windows-modern-x64/*" -DestinationPath "artifacts/12-windows-x64-portable.zip" -CompressionLevel Optimal
+          $files = @(
+            "artifacts/12-windows-x64-setup.exe",
+            "artifacts/12-windows-x64-portable.zip"
+          )
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLowerInvariant()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $lines | Set-Content -Path "artifacts/SHA256SUMS.txt" -Encoding ascii
+      - name: Upload Windows 10/11 release packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: 12-windows-10-11-x64
+          path: |
+            artifacts/12-windows-x64-setup.exe
+            artifacts/12-windows-x64-portable.zip
+            artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+
   legacy-windows-build:
     name: Legacy Windows compatibility build (.NET 6)
     runs-on: windows-latest
