@@ -10,7 +10,7 @@ public static class ToolchainDetector
         var android = configuration.Toolchains.Android;
         var sdk = ConfiguredOrEnvironment(android.SdkPath, "ANDROID_HOME", "ANDROID_SDK_ROOT");
         var adbName = OperatingSystem.IsWindows() ? "adb.exe" : "adb";
-        var adb = ConfiguredOrEnvironment(android.AdbPath, "ADB");
+        var adb = ResolveExecutable(ConfiguredOrEnvironment(android.AdbPath, "ADB"), adbName);
         if (string.IsNullOrWhiteSpace(adb) && !string.IsNullOrWhiteSpace(sdk))
             adb = Path.Combine(sdk, "platform-tools", adbName);
         adb ??= FindOnPath(adbName);
@@ -24,8 +24,8 @@ public static class ToolchainDetector
 
         var unreal = configuration.Toolchains.Unreal;
         var engine = ConfiguredOrEnvironment(unreal.EnginePath, "UE_ROOT", "UNREAL_ENGINE_ROOT");
-        var ubt = FirstConfigured(unreal.UnrealBuildToolPath);
-        var uat = FirstConfigured(unreal.RunUATPath);
+        var ubt = ResolveConfiguredTool(FirstConfigured(unreal.UnrealBuildToolPath), engine);
+        var uat = ResolveConfiguredTool(FirstConfigured(unreal.RunUATPath), engine);
         if (!string.IsNullOrWhiteSpace(engine))
         {
             ubt ??= FindFirstExisting(
@@ -83,6 +83,28 @@ public static class ToolchainDetector
 
     private static string? FindFirstExisting(params string[] paths) =>
         paths.FirstOrDefault(path => File.Exists(path));
+
+    private static string? ResolveConfiguredTool(string? configured, string? engineRoot)
+    {
+        if (string.IsNullOrWhiteSpace(configured)) return null;
+        var expanded = Environment.ExpandEnvironmentVariables(configured);
+        if (Path.IsPathRooted(expanded))
+            return File.Exists(expanded) ? expanded : null;
+        if (!string.IsNullOrWhiteSpace(engineRoot))
+        {
+            var engineRelative = Path.GetFullPath(Path.Combine(engineRoot, expanded));
+            if (File.Exists(engineRelative)) return engineRelative;
+        }
+        return FindOnPath(expanded) ?? (File.Exists(expanded) ? Path.GetFullPath(expanded) : null);
+    }
+
+    private static string? ResolveExecutable(string? configured, string executableName)
+    {
+        if (string.IsNullOrWhiteSpace(configured)) return FindOnPath(executableName);
+        var expanded = Environment.ExpandEnvironmentVariables(configured);
+        if (File.Exists(expanded)) return Path.GetFullPath(expanded);
+        return FindOnPath(expanded);
+    }
 
     private static bool IsFile(string? path) => !string.IsNullOrWhiteSpace(path) && File.Exists(path);
 
