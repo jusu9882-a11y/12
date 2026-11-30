@@ -56,6 +56,55 @@ public sealed class GitRepositoryServiceTests
     }
 
     [Fact]
+    public async Task PushAndFastForwardPullSynchronizeWithLocalRemote()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-git-remote-tests-" + Guid.NewGuid().ToString("N"));
+        var local = Path.Combine(root, "local");
+        var peer = Path.Combine(root, "peer");
+        var remote = Path.Combine(root, "remote.git");
+        Directory.CreateDirectory(root);
+        Directory.CreateDirectory(local);
+        try
+        {
+            await RunGitAsync(root, "init", "--bare", remote);
+            await RunGitAsync(local, "init");
+            await RunGitAsync(local, "config", "user.name", "12 Tests");
+            await RunGitAsync(local, "config", "user.email", "12-tests@example.invalid");
+            await File.WriteAllTextAsync(Path.Combine(local, "shared.txt"), "initial\n");
+            await RunGitAsync(local, "add", "--", "shared.txt");
+            await RunGitAsync(local, "commit", "-m", "initial");
+            await RunGitAsync(local, "remote", "add", "origin", remote);
+            await RunGitAsync(local, "push", "-u", "origin", "HEAD");
+            await RunGitAsync(root, "clone", remote, peer);
+            await RunGitAsync(peer, "config", "user.name", "12 Peer");
+            await RunGitAsync(peer, "config", "user.email", "peer@example.invalid");
+
+            await File.WriteAllTextAsync(Path.Combine(peer, "shared.txt"), "peer update\n");
+            await RunGitAsync(peer, "add", "--", "shared.txt");
+            await RunGitAsync(peer, "commit", "-m", "peer update");
+            await RunGitAsync(peer, "push");
+
+            var git = new GitRepositoryService(local);
+            var pull = await git.PullAsync();
+            Assert.True(pull.Success, pull.StandardError);
+            Assert.Equal("peer update\n", await File.ReadAllTextAsync(Path.Combine(local, "shared.txt")));
+
+            await File.WriteAllTextAsync(Path.Combine(local, "shared.txt"), "local update\n");
+            await RunGitAsync(local, "add", "--", "shared.txt");
+            await RunGitAsync(local, "commit", "-m", "local update");
+            var push = await git.PushAsync();
+            Assert.True(push.Success, push.StandardError);
+
+            await RunGitAsync(peer, "pull", "--ff-only");
+            Assert.Equal("local update\n", await File.ReadAllTextAsync(Path.Combine(peer, "shared.txt")));
+        }
+        finally
+        {
+            TryDeleteDirectory(root);
+        }
+    }
+
+    [Fact]
     public async Task StatusReportsNonRepositoryWithoutThrowingFromDetection()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-not-git-" + Guid.NewGuid().ToString("N"));
