@@ -32,9 +32,9 @@ public sealed class ProcessRunner
         if (isWindowsScript)
         {
             var values = new[] { Path.GetFullPath(spec.Executable) }.Concat(spec.Arguments).ToArray();
-            if (values.Any(value => value.IndexOfAny(['%', '!', '"', '\\r', '\\n']) >= 0))
+            if (values.Any(value => value.IndexOfAny(['%', '!', '"', '\r', '\n']) >= 0))
                 throw new ArgumentException("Batch-file arguments containing %, !, quotes, or newlines are rejected for command-shell safety.", nameof(spec));
-            var command = "\\\"" + string.Join(" ", values.Select(value => "\\\"" + value + "\\\"")) + "\\\"";
+            var command = "\"" + string.Join(" ", values.Select(value => "\"" + value + "\"")) + "\"";
             start.ArgumentList.Add("/d");
             start.ArgumentList.Add("/s");
             start.ArgumentList.Add("/c");
