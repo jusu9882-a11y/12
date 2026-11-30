@@ -29,7 +29,7 @@ public sealed class UnityAdapter(ProcessRunner runner) : IProjectAdapter
         try
         {
             var result = await runner.RunAsync(new ProcessSpec(editor, args, root), output, cancellationToken);
-            var artifact = File.Exists(outputPath) ? outputPath : Directory.Exists(Path.GetDirectoryName(outputPath)) ? Directory.GetFiles(Path.GetDirectoryName(outputPath)!, "*", SearchOption.AllDirectories).FirstOrDefault() : null;
+            var artifact = File.Exists(outputPath) || Directory.Exists(outputPath) ? outputPath : Directory.Exists(Path.GetDirectoryName(outputPath)) ? Directory.GetFiles(Path.GetDirectoryName(outputPath)!, "*", SearchOption.AllDirectories).FirstOrDefault() : null;
             return new(result.ExitCode == 0 && artifact is not null, result.ExitCode, artifact, result.Duration, result.ExitCode == 0 ? artifact is null ? "Unity exited successfully but no output artifact was found." : null : "Unity batch build failed; inspect Editor log output.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, null, null, TimeSpan.Zero, ex.Message); }
