@@ -78,7 +78,7 @@ public sealed class ChatAssistantWindow : Window
     {
         try
         {
-            var path = _filePath.Text.Trim();
+            var path = _filePath.Text?.Trim() ?? string.Empty;
             if (string.IsNullOrWhiteSpace(path)) throw new InvalidOperationException("Enter a workspace-relative file path.");
             var text = await _workspace.ReadTextAsync(path);
             if (text.Length > 120_000) throw new InvalidOperationException("File exceeds the 120,000-character context limit. Select a smaller file.");
@@ -97,12 +97,13 @@ public sealed class ChatAssistantWindow : Window
         var question = _question.Text?.Trim();
         if (string.IsNullOrWhiteSpace(key)) { _status.Text = "Enter your OpenAI API key first."; return; }
         if (string.IsNullOrWhiteSpace(question)) { _status.Text = "Enter a message first."; return; }
-        if (string.IsNullOrWhiteSpace(_model.Text)) { _status.Text = "Enter an OpenAI model name."; return; }
+        var model = _model.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(model)) { _status.Text = "Enter an OpenAI model name."; return; }
         _send.IsEnabled = false;
         _apply.IsEnabled = false;
         try
         {
-            var filePath = _filePath.Text.Trim();
+            var filePath = _filePath.Text?.Trim() ?? string.Empty;
             var fence = new string('\u0060', 3);
             var system = "You are the coding assistant inside 12 IDE. Help understand, debug, and modify the open software project. Only claim to have read files included in context. When asked to change the selected file, return the COMPLETE replacement file contents in exactly one fenced code block, with no omitted sections or placeholders. Explain risks outside the code block. Never claim you wrote a file; the user must review and apply the proposal.";
             var userContent = question;
@@ -113,7 +114,7 @@ public sealed class ChatAssistantWindow : Window
             messages.Add(new { role = "user", content = userContent });
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/chat/completions");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-            request.Content = new StringContent(JsonSerializer.Serialize(new { model = _model.Text.Trim(), messages, temperature = 0.2 }), Encoding.UTF8, "application/json");
+            request.Content = new StringContent(JsonSerializer.Serialize(new { model, messages, temperature = 0.2 }), Encoding.UTF8, "application/json");
             using var response = await _http.SendAsync(request);
             var responseText = await response.Content.ReadAsStringAsync();
             if (!response.IsSuccessStatusCode)
