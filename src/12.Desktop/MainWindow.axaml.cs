@@ -170,7 +170,7 @@ public sealed partial class MainWindow : Window
             if (!_terminal.IsRunning)
             {
                 if (_activeProject is null) throw new InvalidOperationException("Open a project before starting its terminal.");
-                await _terminal.StartAsync(_activeProject.RootPath);
+                await _terminal.StartAsync(_activeProject.ProjectRoot);
             }
             await _terminal.WriteLineAsync(command);
         }
