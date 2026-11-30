@@ -10,7 +10,7 @@ public static class ProjectConfigurationValidator
     public static ConfigurationValidationResult Validate(ProjectConfiguration configuration, string configurationFilePath)
     {
         ArgumentNullException.ThrowIfNull(configuration);
-        ArgumentException.ThrowIfNullOrWhiteSpace(configurationFilePath);
+        if (string.IsNullOrWhiteSpace(configurationFilePath)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(configurationFilePath));
         var errors = new List<ConfigurationIssue>();
         var warnings = new List<ConfigurationIssue>();
 
