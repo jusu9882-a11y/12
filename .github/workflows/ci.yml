@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - name: Restore
         run: dotnet restore 12.sln
       - name: Build
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - name: Restore Windows x64 runtime
         run: dotnet restore src/12.Desktop/12.Desktop.csproj -r win-x64
       - name: Publish self-contained Windows x64 application
@@ -80,7 +80,7 @@ jobs:
         with:
           dotnet-version: |
             6.0.x
-            8.0.x
+            10.0.x
       - name: Restore legacy target
         run: dotnet restore 12.sln -p:LegacyWindowsBuild=true
       - name: Build legacy target
