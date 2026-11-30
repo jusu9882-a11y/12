@@ -5,6 +5,40 @@ namespace _12.Tests;
 
 public sealed class ToolchainDetectorTests
 {
+    [Theory]
+    [InlineData("android-native", 3)]
+    [InlineData("unreal", 3)]
+    [InlineData("unity", 1)]
+    public void DetectFiltersChecksForActiveProjectTarget(string target, int expectedCount)
+    {
+        var configuration = new ProjectConfiguration
+        {
+            Project = new ProjectMetadata { Target = target }
+        };
+
+        var checks = ToolchainDetector.Detect(configuration, target);
+
+        Assert.Equal(expectedCount, checks.Count);
+        Assert.All(checks, check => Assert.True(target switch
+        {
+            "android-native" => check.Name is "Android SDK" or "ADB" or "Java",
+            "unreal" => check.Name is "Unreal Engine" or "UnrealBuildTool" or "RunUAT",
+            "unity" => check.Name == "Unity Editor",
+            _ => false
+        }));
+    }
+
+    [Fact]
+    public void MarksDeviceAndPackagingToolsAsOptional()
+    {
+        var checks = ToolchainDetector.Detect(new ProjectConfiguration());
+
+        Assert.False(checks.Single(check => check.Name == "ADB").Required);
+        Assert.False(checks.Single(check => check.Name == "RunUAT").Required);
+        Assert.True(checks.Single(check => check.Name == "Android SDK").Required);
+        Assert.True(checks.Single(check => check.Name == "UnrealBuildTool").Required);
+    }
+
     [Fact]
     public void DetectsConfiguredAndroidUnrealAndUnityTools()
     {
