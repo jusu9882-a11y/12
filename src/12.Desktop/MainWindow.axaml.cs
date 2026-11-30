@@ -972,13 +972,16 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var checks = ToolchainDetector.Detect(_activeProject.Configuration);
+        var checks = ToolchainDetector.Detect(_activeProject.Configuration, _activeProject.Configuration.Project.Target);
         ToolchainStatusText.Text = string.Join(Environment.NewLine, checks.Select(check =>
-            $"{(check.Available ? "FOUND" : "MISSING")}  {check.Name}" +
+            $"{(check.Available ? "FOUND" : check.Required ? "REQUIRED · MISSING" : "OPTIONAL · MISSING")}  {check.Name}" +
             (string.IsNullOrWhiteSpace(check.ResolvedPath) ? "" : $" · {check.ResolvedPath}") +
             $"{Environment.NewLine}    {check.Detail}"));
         var available = checks.Count(check => check.Available);
-        StatusText.Text = $"Toolchain detection completed · {available}/{checks.Count} components found";
+        var requiredMissing = checks.Count(check => check.Required && !check.Available);
+        StatusText.Text = requiredMissing == 0
+            ? $"Toolchain detection completed · {available}/{checks.Count} found; no required tools missing"
+            : $"Toolchain diagnostics · {requiredMissing} required component(s) missing";
     }
 
     private async void OpenProjectSettings_Click(object? sender, RoutedEventArgs e)
