@@ -11,5 +11,5 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="11.2.3" />
   </ItemGroup>
-  <ItemGroup><ProjectReference Include="../12.Core/12.Core.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../12.Core/12.Core.csproj" /><ProjectReference Include="../12.Adapters.Android/12.Adapters.Android.csproj" /><ProjectReference Include="../12.Adapters.Unreal/12.Adapters.Unreal.csproj" /><ProjectReference Include="../12.Adapters.Unity/12.Adapters.Unity.csproj" /></ItemGroup>
 </Project>
