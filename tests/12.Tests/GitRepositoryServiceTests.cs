@@ -157,16 +157,16 @@ public sealed class GitRepositoryServiceTests
             await RunGitAsync(root, "config", "user.name", "12 Tests");
             await RunGitAsync(root, "config", "user.email", "12-tests@example.invalid");
             var file = Path.Combine(root, "conflicted.txt");
-            await File.WriteAllTextAsync(file, "base\\n");
+            await File.WriteAllTextAsync(file, "base\n");
             await RunGitAsync(root, "add", "--", "conflicted.txt");
             await RunGitAsync(root, "commit", "-m", "base commit");
             var branch = (await new GitRepositoryService(root).GetStatusAsync()).Branch;
             await RunGitAsync(root, "switch", "-c", "feature/conflict");
-            await File.WriteAllTextAsync(file, "incoming side\\n");
+            await File.WriteAllTextAsync(file, "incoming side\n");
             await RunGitAsync(root, "add", "--", "conflicted.txt");
             await RunGitAsync(root, "commit", "-m", "incoming change");
             await RunGitAsync(root, "switch", branch);
-            await File.WriteAllTextAsync(file, "current side\\n");
+            await File.WriteAllTextAsync(file, "current side\n");
             await RunGitAsync(root, "add", "--", "conflicted.txt");
             await RunGitAsync(root, "commit", "-m", "current change");
 
@@ -180,9 +180,9 @@ public sealed class GitRepositoryServiceTests
             Assert.Contains("incoming side", conflict.Theirs);
             Assert.Contains("base", conflict.Base);
 
-            await git.ResolveConflictAsync(conflict.Path, "resolved result\\n");
+            await git.ResolveConflictAsync(conflict.Path, "resolved result\n");
             Assert.Empty(await git.GetConflictedFilesAsync());
-            Assert.Equal("resolved result\\n", await File.ReadAllTextAsync(file));
+            Assert.Equal("resolved result\n", await File.ReadAllTextAsync(file));
             var status = await git.GetStatusAsync();
             Assert.Contains(status.Changes, item => item.Path == "conflicted.txt" && item.IsStaged);
             var history = await git.GetRecentCommitsAsync(10);
