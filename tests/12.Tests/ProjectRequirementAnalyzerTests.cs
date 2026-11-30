@@ -160,6 +160,26 @@ public sealed class ProjectRequirementAnalyzerTests
         finally { Directory.Delete(root, recursive: true); }
     }
 
+    [Fact]
+    public void IgnoresCommentedOutAndroidSdkSettings()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-gradle-comments-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "app"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "app", "build.gradle"),
+                "// compileSdkVersion 35\\n/* minSdkVersion 21 */\\n// targetSdkVersion 34");
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
+            var compile = checks.Single(check => check.Name == "Android compile SDK");
+            var levels = checks.Single(check => check.Name == "Android SDK levels");
+            Assert.True(compile.Available);
+            Assert.False(compile.Required);
+            Assert.True(levels.Available);
+            Assert.Contains("not detected", levels.Detail);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     public void DetectsAndroidMinAndTargetSdkLevelsAndReportsConflicts()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-android-sdk-levels-" + Guid.NewGuid().ToString("N"));
