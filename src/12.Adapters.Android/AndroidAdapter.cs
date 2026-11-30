@@ -40,15 +40,27 @@ public sealed class AndroidAdapter(ProcessRunner runner) : IProjectAdapter
         catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, null, null, TimeSpan.Zero, ex.Message); }
     }
 
-    public async Task<DeployResult> DeployAsync(DeployRequest request, CancellationToken cancellationToken)
+    public Task<DeployResult> DeployAsync(DeployRequest request, CancellationToken cancellationToken)
     {
         var adb = Resolve(request.Project.Configuration.Toolchains.Android.AdbPath, "ADB", null);
-        if (string.IsNullOrWhiteSpace(adb)) adb = Path.Combine(Resolve(request.Project.Configuration.Toolchains.Android.SdkPath, "ANDROID_HOME", "ANDROID_SDK_ROOT") ?? "", "platform-tools", OperatingSystem.IsWindows() ? "adb.exe" : "adb");
+        if (string.IsNullOrWhiteSpace(adb))
+        {
+            var sdk = Resolve(request.Project.Configuration.Toolchains.Android.SdkPath, "ANDROID_HOME", "ANDROID_SDK_ROOT");
+            adb = string.IsNullOrWhiteSpace(sdk)
+                ? (OperatingSystem.IsWindows() ? "adb.exe" : "adb")
+                : Path.Combine(sdk, "platform-tools", OperatingSystem.IsWindows() ? "adb.exe" : "adb");
+        }
+        return DeployAsync(request, adb, cancellationToken);
+    }
+
+    public async Task<DeployResult> DeployAsync(DeployRequest request, string adbExecutable, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(adbExecutable);
         var apk = request.ArtifactPath;
         if (string.IsNullOrWhiteSpace(apk) || !File.Exists(apk)) return new(false, request.DeviceId, "APK artifact does not exist.");
         try
         {
-            var install = await runner.RunAsync(new ProcessSpec(adb, ["-s", request.DeviceId, "install", "-r", Path.GetFullPath(apk)], request.Project.ProjectRoot), null, cancellationToken);
+            var install = await runner.RunAsync(new ProcessSpec(adbExecutable, ["-s", request.DeviceId, "install", "-r", Path.GetFullPath(apk)], request.Project.ProjectRoot), null, cancellationToken);
             return new(install.ExitCode == 0, request.DeviceId, install.ExitCode == 0 ? "APK installed." : "ADB install failed; check device authorization and logs.");
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { return new(false, request.DeviceId, ex.Message); }
