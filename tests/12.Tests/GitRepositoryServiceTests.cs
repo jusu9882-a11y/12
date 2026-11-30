@@ -126,6 +126,7 @@ public sealed class GitRepositoryServiceTests
 
             var git = new GitRepositoryService(local);
             var branch = (await git.GetStatusAsync()).Branch;
+            Assert.Equal(branch, (await git.GetStatusAsync()).Branch);
             var remotes = await git.GetRemotesAsync();
             var origin = Assert.Single(remotes);
             Assert.Equal("origin", origin.Name);
