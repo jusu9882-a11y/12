@@ -79,5 +79,5 @@ public sealed class AndroidAdapter(ProcessRunner runner) : IProjectAdapter
         return new DeviceInfo(id, model, "Android", state, version);
     }).ToArray();
 
-    private static string? Resolve(string configured, string? env1, string? env2) => !string.IsNullOrWhiteSpace(configured) ? Environment.ExpandEnvironmentVariables(configured) : (env1 is null ? null : Environment.GetEnvironmentVariable(env1)) ?? (env2 is null ? null : Environment.GetEnvironmentVariable(env2));
+    private static string? Resolve(string configured, string? env1, string? env2 = null) => !string.IsNullOrWhiteSpace(configured) ? Environment.ExpandEnvironmentVariables(configured) : (env1 is null ? null : Environment.GetEnvironmentVariable(env1)) ?? (env2 is null ? null : Environment.GetEnvironmentVariable(env2));
 }
