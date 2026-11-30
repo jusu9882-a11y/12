@@ -1,0 +1,91 @@
+using System.Diagnostics;
+using _12.Core.Git;
+using Xunit;
+
+namespace _12.Tests;
+
+public sealed class GitRepositoryServiceTests
+{
+    [Fact]
+    public async Task StatusDiffStageAndCommitOperateOnRealRepository()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-git-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            await RunGitAsync(root, "init");
+            await RunGitAsync(root, "config", "user.name", "12 Tests");
+            await RunGitAsync(root, "config", "user.email", "12-tests@example.invalid");
+
+            var trackedPath = Path.Combine(root, "source file.txt");
+            await File.WriteAllTextAsync(trackedPath, "original\n");
+            await RunGitAsync(root, "add", "--", "source file.txt");
+            await RunGitAsync(root, "commit", "-m", "initial");
+
+            await File.WriteAllTextAsync(trackedPath, "updated\n");
+            await File.WriteAllTextAsync(Path.Combine(root, "new file.txt"), "new\n");
+
+            var git = new GitRepositoryService(root);
+            Assert.True(await git.IsRepositoryAsync());
+
+            var status = await git.GetStatusAsync();
+            Assert.Equal(2, status.Changes.Count);
+            Assert.Contains(status.Changes, item => item.Path == "source file.txt" && item.Status.Contains('M'));
+            Assert.Contains(status.Changes, item => item.Path == "new file.txt" && item.IsUntracked);
+
+            var diff = await git.GetDiffAsync("source file.txt");
+            Assert.True(diff.Success, diff.StandardError);
+            Assert.Contains("+updated", diff.StandardOutput);
+
+            await git.StageAsync("source file.txt");
+            var staged = await git.GetStatusAsync();
+            Assert.Contains(staged.Changes, item => item.Path == "source file.txt" && item.IsStaged);
+
+            var commit = await git.CommitAsync("update tracked source");
+            Assert.True(commit.Success, commit.StandardError);
+            var afterCommit = await git.GetStatusAsync();
+            Assert.DoesNotContain(afterCommit.Changes, item => item.Path == "source file.txt");
+            Assert.Contains(afterCommit.Changes, item => item.Path == "new file.txt");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
+    public async Task StatusReportsNonRepositoryWithoutThrowingFromDetection()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-not-git-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var git = new GitRepositoryService(root);
+            Assert.False(await git.IsRepositoryAsync());
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    private static async Task RunGitAsync(string workingDirectory, params string[] arguments)
+    {
+        var start = new ProcessStartInfo
+        {
+            FileName = "git",
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Git did not start.");
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var error = await stderr;
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"git {string.Join(' ', arguments)} failed: {error}\n{await stdout}");
+    }
+}
