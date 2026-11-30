@@ -243,4 +243,42 @@ public sealed class ProjectRequirementAnalyzerTests
         }
     }
 
+
+    [Fact]
+    public void ComparesUnrealProjectEngineAssociationWithConfiguredEngineVersion()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-unreal-engine-version-" + Guid.NewGuid().ToString("N"));
+        var engine = Path.Combine(root, "EngineInstall");
+        Directory.CreateDirectory(Path.Combine(root, "Project"));
+        Directory.CreateDirectory(Path.Combine(engine, "Engine", "Build"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "Project", "Game.uproject"),
+                """{"EngineAssociation":"5.4"}""");
+            File.WriteAllText(Path.Combine(engine, "Engine", "Build", "Build.version"),
+                """{"MajorVersion":5,"MinorVersion":4,"PatchVersion":3}""");
+
+            var checks = ProjectRequirementAnalyzer.Analyze(
+                Path.Combine(root, "Project"), "unreal",
+                new ToolchainConfiguration { Unreal = new UnrealToolchain { EnginePath = engine } });
+            var version = checks.Single(check => check.Name == "Unreal engine version");
+            Assert.True(version.Available);
+            Assert.Contains("5.4.3", version.Detail);
+
+            File.WriteAllText(Path.Combine(root, "Project", "Game.uproject"),
+                """{"EngineAssociation":"5.3"}""");
+            checks = ProjectRequirementAnalyzer.Analyze(
+                Path.Combine(root, "Project"), "unreal",
+                new ToolchainConfiguration { Unreal = new UnrealToolchain { EnginePath = engine } });
+            version = checks.Single(check => check.Name == "Unreal engine version");
+            Assert.False(version.Available);
+            Assert.Contains("5.3", version.Detail);
+            Assert.Contains("5.4.3", version.Detail);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
