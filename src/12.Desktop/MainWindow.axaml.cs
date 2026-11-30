@@ -69,6 +69,10 @@ public sealed partial class MainWindow : Window
     // window namescope before wiring editor events.
     EditorText = this.FindControl<TextEditor>("EditorText")
         ?? throw new InvalidOperationException("The editor control 'EditorText' was not found in MainWindow.axaml.");
+    FindText = this.FindControl<TextBox>("FindText")
+        ?? throw new InvalidOperationException("The find input 'FindText' was not found in MainWindow.axaml.");
+    ReplaceText = this.FindControl<TextBox>("ReplaceText")
+        ?? throw new InvalidOperationException("The replace input 'ReplaceText' was not found in MainWindow.axaml.");
 
     EditorText.TextChanged += EditorText_TextChanged;
     EditorText.KeyDown += EditorText_KeyDown;
