@@ -13,7 +13,7 @@
 - Unreal adapter: UnrealBuildTool compilation and RunUAT BuildCookRun packaging entry point.
 - Unity adapter: Unity batch-mode build using Unity's `BuildPipeline`; the integration script is installed without overwriting an existing project file.
 - Initial compiler diagnostic normalization and automated core/adapter tests.
-- Configurable stdio LSP integration: project-level server commands, shared per-language processes, initialize/open/change/close document lifecycle, server notification routing, and diagnostic-count status updates.
+- Configurable stdio LSP integration: project-level server commands, shared per-language processes, initialize/open/change/close lifecycle, completion requests, hover information, definition navigation, and a clickable diagnostics list.
 - GitHub Actions workflow for restore, build, and test.
 
 ## Build and run
@@ -38,6 +38,6 @@ dotnet run --project src/12.Desktop/12.Desktop.csproj
 
 ## Important status
 
-This is an active implementation, not a completed production IDE. The editor/LSP, integrated terminal, full workspace explorer, Git UI, complete device manager, Logcat UI, rich diagnostics navigation, and platform-specific deployment workflows are not complete. The desktop application has not yet been verified by a successful local or CI build in this environment. The editor remains a basic text editor: syntax highlighting, completion, hover, definition navigation, and a dedicated diagnostics list are not yet implemented. Language servers must be installed separately and configured in `12.project.json`; no server binaries are bundled. External engine integrations require the corresponding installed SDKs and have not been integration-tested here.
+This is an active implementation, not a completed production IDE. The editor/LSP, integrated terminal, full workspace explorer, Git UI, complete device manager, Logcat UI, rich diagnostics navigation, and platform-specific deployment workflows are not complete. The desktop application has not yet been verified by a successful local or CI build in this environment. The editor remains a basic text editor: syntax highlighting and a full completion suggestion popup are not yet implemented. Completion is currently a basic first-candidate acceptance flow; hover and definition navigation depend on the configured server. Language servers must be installed separately and configured in `12.project.json`; no server binaries are bundled. External engine integrations require the corresponding installed SDKs and have not been integration-tested here.
 
 **One workspace. Three native development ecosystems. Zero engine rewrites.**
