@@ -38,11 +38,15 @@ public static class ProjectRequirementAnalyzer
         var targetSdk = FindIntegerSetting(gradleFiles, @"targetSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{1,3})")
             ?? FindCatalogIntegerSetting(root, gradleFiles, "targetSdk");
         var buildToolsVersion = FindStringSetting(gradleFiles, @"buildToolsVersion\s*(?:=\s*)?[""'](\d+\.\d+\.\d+)[""']");
+        var ndkVersion = FindStringSetting(gradleFiles, @"ndkVersion\s*(?:=\s*)?[""']([0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?)[""']");
         var sdkRoot = !string.IsNullOrWhiteSpace(toolchain.SdkPath)
             ? Environment.ExpandEnvironmentVariables(toolchain.SdkPath)
             : Environment.GetEnvironmentVariable("ANDROID_HOME") ?? Environment.GetEnvironmentVariable("ANDROID_SDK_ROOT");
         var platformAvailable = compileSdk is null || (!string.IsNullOrWhiteSpace(sdkRoot)
             && Directory.Exists(Path.Combine(sdkRoot, "platforms", "android-" + compileSdk.Value)));
+        var ndkPath = !string.IsNullOrWhiteSpace(toolchain.NdkPath)
+            ? Environment.ExpandEnvironmentVariables(toolchain.NdkPath) : null;
+        var ndkAvailable = IsAndroidNdkAvailable(sdkRoot, ndkPath, ndkVersion);
 
         return
         [
@@ -61,6 +65,13 @@ public static class ProjectRequirementAnalyzer
                     : !string.IsNullOrWhiteSpace(sdkRoot) && Directory.Exists(Path.Combine(sdkRoot, "build-tools", buildToolsVersion))
                         ? $"Android Build Tools {buildToolsVersion} are installed."
                         : $"Project requests Build Tools {buildToolsVersion}; install that version or correct the configured SDK path."),
+            new("Android NDK", ndkAvailable, ndkVersion is not null,
+                ndkVersion is null ? !string.IsNullOrWhiteSpace(ndkPath) && Directory.Exists(ndkPath)
+                    ? $"Configured Android NDK directory found: {ndkPath}."
+                    : "No explicit ndkVersion was detected; NDK is optional unless the project uses native C/C++ build components."
+                    : ndkAvailable ? $"Android NDK {ndkVersion} is installed."
+                    : $"Project requests Android NDK {ndkVersion}; install it under the configured SDK or set toolchains.android.ndkPath to the matching NDK."),
+
             new("Android SDK levels",
                 (minSdk is null || targetSdk is null || minSdk <= targetSdk)
                     && (targetSdk is null || compileSdk is null || targetSdk <= compileSdk),
@@ -73,6 +84,32 @@ public static class ProjectRequirementAnalyzer
                             ? $"targetSdk {targetSdk} is greater than compileSdk {compileSdk}; raise compileSdk or correct targetSdk."
                             : $"Detected SDK levels: minSdk {(minSdk?.ToString() ?? "unknown")}, targetSdk {(targetSdk?.ToString() ?? "unknown")}, compileSdk {(compileSdk?.ToString() ?? "unknown")}.")
         ];
+    }
+
+    private static bool IsAndroidNdkAvailable(string? sdkRoot, string? configuredNdkPath, string? requiredVersion)
+    {
+        if (requiredVersion is null)
+            return !string.IsNullOrWhiteSpace(configuredNdkPath) && Directory.Exists(configuredNdkPath);
+        if (!string.IsNullOrWhiteSpace(sdkRoot)
+            && Directory.Exists(Path.Combine(sdkRoot, "ndk", requiredVersion)))
+            return true;
+        if (string.IsNullOrWhiteSpace(configuredNdkPath) || !Directory.Exists(configuredNdkPath))
+            return false;
+
+        var propertiesPath = Path.Combine(configuredNdkPath, "source.properties");
+        if (!File.Exists(propertiesPath)) return false;
+        try
+        {
+            foreach (var line in File.ReadLines(propertiesPath))
+            {
+                var match = Regex.Match(line, @"^\s*Pkg\.Revision\s*=\s*([^\s]+)\s*$");
+                if (match.Success)
+                    return string.Equals(match.Groups[1].Value, requiredVersion, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        return false;
     }
 
     private static IEnumerable<string> EnumerateGradleFiles(string root)
