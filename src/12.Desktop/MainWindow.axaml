@@ -13,7 +13,7 @@
       </DockPanel>
     </Border>
     <Border Grid.Row="1" Grid.Column="0" Background="#151B26" BorderBrush="#2A3547" BorderThickness="0,0,1,0" Padding="10">
-      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
+      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
         <TextBlock Grid.Row="0" Text="EXPLORER" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="4,4,0,12"/>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ExplorerItems" Spacing="3"/></ScrollViewer>
         <Border Grid.Row="2" Height="1" Background="#2A3547" Margin="0,10"/>
@@ -23,19 +23,28 @@
         </DockPanel>
         <TextBlock Grid.Row="4" x:Name="GitBranchText" Text="No repository detected" Foreground="#D7E0EF" FontSize="11" TextWrapping="Wrap" Margin="4,2"/>
         <TextBlock Grid.Row="5" x:Name="GitStatusText" Text="Open a Git project to view changes." Foreground="#9AAAC2" FontSize="10" TextWrapping="Wrap" Margin="4,2"/>
-        <StackPanel Grid.Row="6" Orientation="Horizontal" Spacing="5" Margin="0,5">
+        <TextBox Grid.Row="6" x:Name="GitBranchName" Watermark="New branch name..." Margin="0,4"/>
+        <ComboBox Grid.Row="7" x:Name="GitBranchSelector" PlaceholderText="Local branch" Margin="0,3"/>
+        <StackPanel Grid.Row="8" Orientation="Horizontal" Spacing="3" Margin="0,3">
+          <Button Content="Create" Click="CreateGitBranch_Click" Padding="6,4"/>
+          <Button Content="Switch" Click="SwitchGitBranch_Click" Padding="6,4"/>
+          <Button Content="Merge" Click="MergeGitBranch_Click" Padding="6,4"/>
+          <Button Content="Delete" Click="DeleteGitBranch_Click" Padding="6,4"/>
+          <Button Content="Abort" Click="AbortGitMerge_Click" Padding="6,4"/>
+        </StackPanel>
+        <StackPanel Grid.Row="9" Orientation="Horizontal" Spacing="5" Margin="0,5">
           <Button Content="Diff" Click="ShowGitDiff_Click" Padding="9,4"/>
           <Button Content="Stage selected" Click="StageGitFile_Click" Padding="9,4"/>
         </StackPanel>
-        <StackPanel Grid.Row="7" Orientation="Horizontal" Spacing="5" Margin="0,3">
+        <StackPanel Grid.Row="10" Orientation="Horizontal" Spacing="5" Margin="0,3">
           <Button Content="Pull (FF only)" Click="PullGit_Click" Padding="8,4"/>
           <Button Content="Push" Click="PushGit_Click" Padding="12,4"/>
         </StackPanel>
-        <ScrollViewer Grid.Row="8" VerticalScrollBarVisibility="Auto" Background="#101722" Margin="0,3">
+        <ScrollViewer Grid.Row="11" VerticalScrollBarVisibility="Auto" Background="#101722" Margin="0,3">
           <StackPanel x:Name="GitChangesItems" Spacing="2" Margin="3"/>
         </ScrollViewer>
-        <TextBox Grid.Row="9" x:Name="GitCommitMessage" Watermark="Commit message..." Margin="0,5"/>
-        <Button Grid.Row="10" Content="Commit staged changes" Click="CommitGit_Click" HorizontalAlignment="Stretch" Margin="0,3"/>
+        <TextBox Grid.Row="12" x:Name="GitCommitMessage" Watermark="Commit message..." Margin="0,5"/>
+        <Button Grid.Row="13" Content="Commit staged changes" Click="CommitGit_Click" HorizontalAlignment="Stretch" Margin="0,3"/>
       </Grid>
     </Border>
     <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*,220">
