@@ -129,9 +129,19 @@ public static class ProjectRequirementAnalyzer
                 throw new JsonException("The project descriptor root must be a JSON object.");
             var association = json.TryGetProperty("EngineAssociation", out var engine) && engine.ValueKind == JsonValueKind.String
                 ? engine.GetString() : null;
+            var installedEngineVersion = FindUnrealEngineVersion(toolchain.EnginePath);
+            var requestedEngineVersion = NormalizeUnrealAssociation(association);
+            var engineVersionMatches = requestedEngineVersion is null || installedEngineVersion is null
+                || requestedEngineVersion == installedEngineVersion
+                || requestedEngineVersion == string.Join(".", installedEngineVersion.Split('.').Take(2));
             checks.Add(new("Unreal engine association", true, false,
                 string.IsNullOrWhiteSpace(association) ? "No EngineAssociation is declared in the .uproject descriptor."
-                    : $"Project declares EngineAssociation '{association}'. Confirm the installed engine matches this association."));
+                    : $"Project declares EngineAssociation '{association}'."));
+            checks.Add(new("Unreal engine version", engineVersionMatches, false,
+                requestedEngineVersion is null ? "EngineAssociation is a custom identifier or is not declared; automatic version comparison is unavailable."
+                    : installedEngineVersion is null ? $"Project requests Unreal Engine {requestedEngineVersion}, but the configured engine version could not be read."
+                    : engineVersionMatches ? $"Configured Unreal Engine {installedEngineVersion} is compatible with association {requestedEngineVersion}."
+                    : $"Project requests Unreal Engine {requestedEngineVersion}, but configured engine is {installedEngineVersion}. Configure the matching engine.");
             var enabledPlugins = new List<string>();
             var unnamedEnabledPlugins = 0;
             if (json.TryGetProperty("Plugins", out var plugins) && plugins.ValueKind == JsonValueKind.Array)
@@ -183,6 +193,37 @@ public static class ProjectRequirementAnalyzer
         return checks;
     }
 
+
+
+    private static string? NormalizeUnrealAssociation(string? association)
+    {
+        if (string.IsNullOrWhiteSpace(association)) return null;
+        var match = Regex.Match(association.Trim(), @"^(\d+\.\d+(?:\.\d+)?)$");
+        return match.Success ? match.Groups[1].Value : null;
+    }
+
+    private static string? FindUnrealEngineVersion(string? enginePath)
+    {
+        if (string.IsNullOrWhiteSpace(enginePath)) return null;
+        var buildVersionPath = Path.Combine(Environment.ExpandEnvironmentVariables(enginePath),
+            "Engine", "Build", "Build.version");
+        try
+        {
+            if (!File.Exists(buildVersionPath)) return null;
+            using var document = JsonDocument.Parse(File.ReadAllText(buildVersionPath));
+            var json = document.RootElement;
+            if (!json.TryGetProperty("MajorVersion", out var major)
+                || !json.TryGetProperty("MinorVersion", out var minor)
+                || !major.TryGetInt32(out var majorValue)
+                || !minor.TryGetInt32(out var minorValue)) return null;
+            var patchValue = json.TryGetProperty("PatchVersion", out var patch) && patch.TryGetInt32(out var parsedPatch)
+                ? parsedPatch : 0;
+            return $"{majorValue}.{minorValue}.{patchValue}";
+        }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+        catch (JsonException) { return null; }
+    }
 
     private static IEnumerable<string> EnumerateUnrealPluginDescriptors(IEnumerable<string> roots)
     {
