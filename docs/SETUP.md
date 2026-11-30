@@ -1,0 +1,45 @@
+# 12 setup and toolchains
+
+## Desktop prerequisites
+
+- .NET 8 SDK
+- Windows 10/11, a supported Linux desktop, or macOS
+- Network access for the first NuGet restore
+
+## Build the IDE
+
+```sh
+git clone https://github.com/jusu9882-a11y/12.git
+cd 12
+dotnet restore 12.sln
+dotnet build 12.sln -c Release
+dotnet test 12.sln -c Release
+dotnet run --project src/12.Desktop/12.Desktop.csproj
+```
+
+The Avalonia desktop project is cross-platform. Release packaging for each OS should be produced on that OS or with an appropriate .NET RID and native packaging toolchain.
+
+## Android native projects
+
+Install a JDK, Android SDK platform-tools, Android SDK platforms/build-tools, and keep the project's Gradle Wrapper. Configure `toolchains.android.sdkPath`, `javaHome`, `adbPath`, and `ndkPath` in `12.project.json` where needed, or use `ANDROID_HOME` / `ANDROID_SDK_ROOT` and `JAVA_HOME`. The adapter runs the project's own Gradlew script; it does not replace Gradle or the Android Gradle Plugin. Connected devices require USB debugging authorization.
+
+## Unreal Engine projects
+
+Install the Unreal Engine version required by the project, UnrealBuildTool, RunUAT, and the native compiler/SDK for the requested platform. Configure `toolchains.unreal.enginePath`, `unrealBuildToolPath`, and `runUATPath`. UBT compilation is invoked by the adapter. Packaging is exposed through RunUAT `BuildCookRun`; it requires platform support installed in the engine and on the host.
+
+## Unity projects
+
+Install the Unity Editor version required by `ProjectVersion.txt` and the build modules for the target platform. Configure `toolchains.unity.editorPath` or `UNITY_EDITOR`. The adapter installs its own build entry point under `Assets/Editor/12Integration/BuildAutomation.cs` only when that path does not already exist; it never overwrites an existing file. Builds run through Unity batch mode and Unity's `BuildPipeline`.
+
+## Configuration safety
+
+`12.project.json` is 12-owned metadata. Native Gradle, Unreal, and Unity project files remain authoritative. 12 does not silently edit shell profiles or system environment variables. Do not put credentials in project configuration.
+
+## Current integration boundaries
+
+- Android Gradle build and ADB installation paths are implemented. Device enumeration parser and Logcat process streaming are available in adapter code; device UI and Logcat controls remain in progress.
+- UnrealBuildTool build and RunUAT packaging command paths are implemented. Generic deployment is deliberately reported unsupported until a platform-specific transport is configured.
+- Unity batch-mode build and a project-local build automation entry point are implemented. Unity deployment and editor-version/module discovery remain in progress.
+- The initial desktop shell opens/imports a detected project and can invoke a debug build. Explorer, editor/LSP, integrated terminal, Git UI, and full device/diagnostics panels remain in progress.
+
+Run CI and inspect the Actions tab for actual build/test results. A successful configuration commit is not proof of a successful build.
