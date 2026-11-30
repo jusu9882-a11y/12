@@ -65,3 +65,13 @@ The editor can launch external Language Server Protocol (LSP) processes configur
 ```
 
 Use an executable available on the host PATH or provide its absolute path. Arguments are passed as separate process arguments (not shell text). Server processes start when a matching source file is opened and are reused for other open files of the same language. Remove a language entry to disable that server. Do not place credentials in this configuration.
+
+### Editor language-server shortcuts
+
+When a configured server supports the relevant LSP feature:
+
+- **Ctrl+Space** requests completion candidates. **Tab** accepts the first returned candidate.
+- **F1** requests hover information at the caret.
+- **F12** navigates to the first returned definition inside the current workspace. External paths are blocked.
+
+These features are server-dependent. Unsupported methods or unavailable servers are reported in the IDE status line; 12 does not fabricate completions or symbol information.
