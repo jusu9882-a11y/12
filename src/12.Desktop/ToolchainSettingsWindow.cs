@@ -109,12 +109,13 @@ public sealed class ToolchainSettingsWindow : Window
             FontSize = 11
         });
 
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
         var input = new TextBox
         {
             Text = value,
             Watermark = "Leave blank to use automatic detection",
             MinWidth = 360,
+            Margin = new Thickness(0, 0, 6, 0),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         var browse = new Button { Content = "Browse…", Padding = new Thickness(10, 5) };
