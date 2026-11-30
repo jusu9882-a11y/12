@@ -68,3 +68,10 @@ public sealed record UnrealToolchain { public string EnginePath { get; init; } =
 public sealed record UnityToolchain { public string EditorPath { get; init; } = ""; }
 public sealed record BuildProfile { public string Configuration { get; init; } = "Debug"; public string Platform { get; init; } = ""; public string[] Arguments { get; init; } = []; }
 public sealed record DeploymentConfiguration { public string DefaultDevice { get; init; } = ""; public bool AutoDeploy { get; init; } }
+
+public sealed record LanguageServerConfiguration
+{
+    public string Command { get; init; } = "";
+    public string[] Arguments { get; init; } = [];
+    public Dictionary<string, string> Environment { get; init; } = new(StringComparer.OrdinalIgnoreCase);
+}
