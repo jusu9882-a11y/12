@@ -5,6 +5,8 @@ namespace _12.Core.Terminal;
 public sealed class TerminalSession : IAsyncDisposable
 {
     private Process? _process;
+    private Task _stdoutPump = Task.CompletedTask;
+    private Task _stderrPump = Task.CompletedTask;
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     public event Action<string, string>? OutputReceived;
     public bool IsRunning => _process is { HasExited: false };
@@ -31,8 +33,8 @@ public sealed class TerminalSession : IAsyncDisposable
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         if (!process.Start()) throw new InvalidOperationException("Could not start terminal shell.");
         _process = process;
-        _ = PumpAsync(process.StandardOutput, "stdout", cancellationToken);
-        _ = PumpAsync(process.StandardError, "stderr", cancellationToken);
+        _stdoutPump = PumpAsync(process.StandardOutput, "stdout", cancellationToken);
+        _stderrPump = PumpAsync(process.StandardError, "stderr", cancellationToken);
         OutputReceived?.Invoke("system", $"Terminal started: {start.FileName}");
         await Task.CompletedTask;
     }
@@ -62,7 +64,16 @@ public sealed class TerminalSession : IAsyncDisposable
             await process.WaitForExitAsync();
         }
         catch (InvalidOperationException) { }
-        process.Dispose();
+        finally
+        {
+            // The redirected stream readers can retain process handles until
+            // they observe EOF. Await both pumps before disposing the process
+            // so callers can safely remove the terminal working directory.
+            await Task.WhenAll(_stdoutPump, _stderrPump);
+            process.Dispose();
+            _stdoutPump = Task.CompletedTask;
+            _stderrPump = Task.CompletedTask;
+        }
         OutputReceived?.Invoke("system", "Terminal stopped.");
     }
 
