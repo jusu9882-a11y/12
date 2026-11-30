@@ -1,20 +1,24 @@
 # 12 — Cross-Platform Native IDE
 
-12 is a cross-platform desktop IDE for orchestrating existing Android, Unreal Engine, and Unity toolchains. It is built with C#/.NET 8 and Avalonia UI. The native engines, project formats, compilers, SDKs, and build systems remain independent.
+12 is a cross-platform desktop IDE for orchestrating existing Android, Unreal Engine, and Unity toolchains. It is built with C#/.NET 8, Avalonia UI, and AvaloniaEdit. The native engines, project formats, compilers, SDKs, and build systems remain independent.
 
 ## Current implementation
 
-- Avalonia desktop shell with project folder selection and workspace metadata creation.
-- Versioned `12.project.json` configuration model with atomic save.
-- Android, Unreal, and Unity project discovery.
-- Shared adapter contract and registry.
-- Cancellable external process execution with streamed stdout/stderr and captured output.
-- Android adapter: Gradle Wrapper build, ADB APK installation, ADB device output parsing, and Logcat stream service.
+- Avalonia desktop shell with project folder selection, project discovery, and workspace metadata creation.
+- Versioned `12.project.json` configuration model with atomic save and JSON schema.
+- Workspace explorer with safe in-place file access, multi-file editor tabs, dirty-state tracking, and save.
+- AvaloniaEdit code editor with line numbers, DarkPlus TextMate syntax highlighting, current-line highlighting, and drag/drop.
+- Editor workflows: find/replace, formatting requests, LSP completion popup, hover, definition navigation, and clickable diagnostics.
+- Configurable stdio Language Server Protocol integration with per-language server processes, initialize/open/change/close lifecycle, and error/output routing. Language-server executables must be installed separately and configured by the project.
+- Integrated interactive terminal with streamed output and process-tree cancellation.
+- Git source-control panel: real repository detection, branch and working-tree status, selected-file diff, explicit per-file staging, and commits of staged changes. Git commands use argument lists rather than shell interpolation. Push/pull and branch management are not yet included.
+- Android, Unreal, and Unity project discovery and adapter registry.
+- Android adapter: Gradle Wrapper builds, ADB device discovery, APK installation, artifact discovery, and Logcat service.
 - Unreal adapter: UnrealBuildTool compilation and RunUAT BuildCookRun packaging entry point.
-- Unity adapter: Unity batch-mode build using Unity's `BuildPipeline`; the integration script is installed without overwriting an existing project file.
-- Initial compiler diagnostic normalization and automated core/adapter tests.
-- Configurable stdio LSP integration: project-level server commands, shared per-language processes, initialize/open/change/close lifecycle, completion requests, hover information, definition navigation, and a clickable diagnostics list.
-- GitHub Actions workflow for restore, build, and test.
+- Unity adapter: Unity batch-mode builds using Unity's BuildPipeline; the integration script is installed without overwriting an existing project file.
+- Process execution with streamed stdout/stderr, captured output, and cancellation.
+- Diagnostic normalization and automated core/adapter/Git tests.
+- GitHub Actions CI for Windows, Linux, and macOS restore, build, and test.
 
 ## Build and run
 
@@ -29,15 +33,17 @@ dotnet run --project src/12.Desktop/12.Desktop.csproj
 
 ## Architecture
 
-- `12.Desktop` — Avalonia desktop shell.
-- `12.Core` — project configuration, discovery, process execution, adapter contracts, diagnostics.
+- `12.Desktop` — Avalonia desktop shell, editor, explorer, terminal, source-control UI, and project inspector.
+- `12.Core` — project configuration, discovery, process execution, Git operations, adapter contracts, diagnostics, workspace, and language-server lifecycle.
 - `12.Adapters.Android` — Gradle and ADB integration.
 - `12.Adapters.Unreal` — UnrealBuildTool and RunUAT integration.
 - `12.Adapters.Unity` — Unity batch-mode integration.
-- `12.Tests` — automated tests.
+- `12.Tests` — automated unit and integration tests.
 
-## Important status
+## Important status and limitations
 
-This is an active implementation, not a completed production IDE. The editor/LSP, integrated terminal, full workspace explorer, Git UI, complete device manager, Logcat UI, rich diagnostics navigation, and platform-specific deployment workflows are not complete. The desktop application has not yet been verified by a successful local or CI build in this environment. The editor remains a basic text editor: syntax highlighting and a full completion suggestion popup are not yet implemented. Completion is currently a basic first-candidate acceptance flow; hover and definition navigation depend on the configured server. Language servers must be installed separately and configured in `12.project.json`; no server binaries are bundled. External engine integrations require the corresponding installed SDKs and have not been integration-tested here.
+12 is an active implementation, not yet a completed production IDE. It has not yet completed end-to-end runtime testing across all three desktop operating systems and native engine toolchains. CI build/test results are tracked in [GitHub Actions](https://github.com/jusu9882-a11y/12/actions).
+
+The editor's advanced language features depend on the capabilities of the separately installed and configured language server. No language-server binaries are bundled. Git currently supports local inspection, diff, staging, and commit; remote push/pull and branch management are future work. The Android deployment path is implemented through ADB; Unreal and Unity deployment still require target-specific deployment work. Device discovery and Logcat services exist, but the full device/Logcat UI is not complete. Each engine integration requires its corresponding SDK or editor installation and still needs real-world integration testing.
 
 **One workspace. Three native development ecosystems. Zero engine rewrites.**
