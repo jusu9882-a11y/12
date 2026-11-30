@@ -105,6 +105,48 @@ public sealed class GitRepositoryServiceTests
     }
 
     [Fact]
+    public async Task BranchLifecycleAndMergeOperateOnRealRepository()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-git-branch-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            await RunGitAsync(root, "init");
+            await RunGitAsync(root, "config", "user.name", "12 Tests");
+            await RunGitAsync(root, "config", "user.email", "12-tests@example.invalid");
+            await File.WriteAllTextAsync(Path.Combine(root, "base.txt"), "base\n");
+            await RunGitAsync(root, "add", "--", "base.txt");
+            await RunGitAsync(root, "commit", "-m", "initial");
+
+            var git = new GitRepositoryService(root);
+            var originalBranch = (await git.GetStatusAsync()).Branch;
+            await git.CreateBranchAsync("feature/test-branch");
+            Assert.Equal("feature/test-branch", (await git.GetStatusAsync()).Branch);
+            Assert.Contains("feature/test-branch", await git.GetLocalBranchesAsync());
+
+            await File.WriteAllTextAsync(Path.Combine(root, "feature.txt"), "feature\n");
+            await RunGitAsync(root, "add", "--", "feature.txt");
+            await RunGitAsync(root, "commit", "-m", "feature work");
+            await git.SwitchBranchAsync(originalBranch);
+            Assert.False(File.Exists(Path.Combine(root, "feature.txt")));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => git.DeleteBranchAsync("feature/test-branch"));
+            var merge = await git.MergeBranchAsync("feature/test-branch");
+            Assert.True(merge.Success, merge.StandardError);
+            Assert.Equal("feature\n", await File.ReadAllTextAsync(Path.Combine(root, "feature.txt")));
+            await git.DeleteBranchAsync("feature/test-branch");
+            Assert.DoesNotContain("feature/test-branch", await git.GetLocalBranchesAsync());
+
+            await File.WriteAllTextAsync(Path.Combine(root, "dirty.txt"), "uncommitted\n");
+            await Assert.ThrowsAsync<InvalidOperationException>(() => git.SwitchBranchAsync(originalBranch));
+        }
+        finally
+        {
+            TryDeleteDirectory(root);
+        }
+    }
+
+    [Fact]
     public async Task StatusReportsNonRepositoryWithoutThrowingFromDetection()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-not-git-" + Guid.NewGuid().ToString("N"));
