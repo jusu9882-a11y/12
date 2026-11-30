@@ -918,21 +918,24 @@ public sealed partial class MainWindow : Window
 
     private async void SwitchGitBranch_Click(object? sender, RoutedEventArgs e)
     {
-        if (_gitRepository is null || SelectedGitBranch() is not { Length: > 0 } branch) return;
+        var branch = SelectedGitBranch();
+        if (_gitRepository is null || string.IsNullOrWhiteSpace(branch)) return;
         try { await _gitRepository.SwitchBranchAsync(branch); GitStatusText.Text = $"Switched to '{branch}'."; await RefreshExplorerAsync(); await RefreshGitAsync(); }
         catch (Exception ex) { GitStatusText.Text = $"Branch switch blocked · {ex.Message}"; }
     }
 
     private async void DeleteGitBranch_Click(object? sender, RoutedEventArgs e)
     {
-        if (_gitRepository is null || SelectedGitBranch() is not { Length: > 0 } branch) return;
+        var branch = SelectedGitBranch();
+        if (_gitRepository is null || string.IsNullOrWhiteSpace(branch)) return;
         try { await _gitRepository.DeleteBranchAsync(branch); GitStatusText.Text = $"Deleted merged branch '{branch}'."; await RefreshGitAsync(); }
         catch (Exception ex) { GitStatusText.Text = $"Branch deletion blocked · {ex.Message}"; }
     }
 
     private async void MergeGitBranch_Click(object? sender, RoutedEventArgs e)
     {
-        if (_gitRepository is null || SelectedGitBranch() is not { Length: > 0 } branch) return;
+        var branch = SelectedGitBranch();
+        if (_gitRepository is null || string.IsNullOrWhiteSpace(branch)) return;
         try
         {
             var result = await _gitRepository.MergeBranchAsync(branch);
