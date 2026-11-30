@@ -16,6 +16,7 @@ public sealed record GitCommandResult(int ExitCode, string StandardOutput, strin
 
 public sealed record GitConflictVersions(string Path, string? Base, string? Ours, string? Theirs);
 public sealed record GitCommitEntry(string Hash, string Author, DateTimeOffset Date, string Subject);
+public sealed record GitRemoteEntry(string Name, string FetchUrl, string PushUrl);
 
 public sealed class GitRepositoryService
 {
@@ -104,6 +105,53 @@ public sealed class GitRepositoryService
         var result = await RunAsync(["push"], cancellationToken);
         EnsureSuccess(result, "Git push failed");
         return result;
+    }
+
+    public async Task<IReadOnlyList<GitRemoteEntry>> GetRemotesAsync(CancellationToken cancellationToken = default)
+    {
+        var names = await RunAsync(["remote"], cancellationToken);
+        EnsureSuccess(names, "Could not list Git remotes");
+        var remotes = new List<GitRemoteEntry>();
+        foreach (var name in names.StandardOutput.Split('\\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var fetch = await RunAsync(["remote", "get-url", name], cancellationToken);
+            EnsureSuccess(fetch, $"Could not read fetch URL for remote '{name}'");
+            var push = await RunAsync(["remote", "get-url", "--push", name], cancellationToken);
+            EnsureSuccess(push, $"Could not read push URL for remote '{name}'");
+            remotes.Add(new GitRemoteEntry(name, fetch.StandardOutput.Trim(), push.StandardOutput.Trim()));
+        }
+        return remotes;
+    }
+
+    public async Task<string?> GetUpstreamAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await RunAsync(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], cancellationToken);
+        return result.Success ? result.StandardOutput.Trim() : null;
+    }
+
+    public async Task<GitCommandResult> FetchAsync(CancellationToken cancellationToken = default)
+    {
+        var remotes = await GetRemotesAsync(cancellationToken);
+        if (remotes.Count == 0) throw new InvalidOperationException("No Git remotes are configured.");
+        var result = await RunAsync(["fetch", "--all", "--prune"], cancellationToken);
+        EnsureSuccess(result, "Git fetch failed");
+        return result;
+    }
+
+    public async Task SetUpstreamAsync(string remote, string branch, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(remote) || remote.Any(char.IsWhiteSpace) || remote.StartsWith('-', StringComparison.Ordinal))
+            throw new ArgumentException("Remote name is invalid.", nameof(remote));
+        await ValidateBranchName(branch, cancellationToken);
+        var remotes = await GetRemotesAsync(cancellationToken);
+        if (!remotes.Any(item => string.Equals(item.Name, remote, StringComparison.Ordinal)))
+            throw new InvalidOperationException($"Git remote '{remote}' is not configured.");
+        var current = await GetStatusAsync(cancellationToken);
+        var target = $"{remote}/{branch}";
+        var exists = await RunAsync(["show-ref", "--verify", "--quiet", $"refs/remotes/{target}"], cancellationToken);
+        if (!exists.Success) throw new InvalidOperationException($"Remote-tracking branch '{target}' does not exist. Fetch first.");
+        var result = await RunAsync(["branch", $"--set-upstream-to={target}", current.Branch], cancellationToken);
+        EnsureSuccess(result, $"Could not set upstream to '{target}'");
     }
 
     public async Task<IReadOnlyList<string>> GetLocalBranchesAsync(CancellationToken cancellationToken = default)
