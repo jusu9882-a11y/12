@@ -40,7 +40,7 @@ public sealed class LanguageServerClient : IAsyncDisposable
 
     public static LanguageServerClient Start(string executable, IEnumerable<string>? arguments = null, string? workingDirectory = null, IReadOnlyDictionary<string, string>? environment = null)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(executable);
+        if (string.IsNullOrWhiteSpace(executable)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(executable));
         var start = new ProcessStartInfo
         {
             FileName = executable,
@@ -67,15 +67,15 @@ public sealed class LanguageServerClient : IAsyncDisposable
 
     public async Task<JsonElement?> SendRequestAsync(string method, JsonNode? parameters = null, CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentException.ThrowIfNullOrWhiteSpace(method);
+        if (_disposed) throw new ObjectDisposedException(GetType().FullName);
+        if (string.IsNullOrWhiteSpace(method)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(method));
         var id = Interlocked.Increment(ref _nextId);
         var completion = new TaskCompletionSource<JsonElement?>(TaskCreationOptions.RunContinuationsAsynchronously);
         if (!_pending.TryAdd(id, completion)) throw new InvalidOperationException("Duplicate JSON-RPC request id.");
         using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
         try
         {
-            var message = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = parameters?.DeepClone() };
+            var message = new JsonObject { ["jsonrpc"] = "2.0", ["id"] = id, ["method"] = method, ["params"] = CloneNode(parameters) };
             await WriteMessageAsync(message, cancellationToken).ConfigureAwait(false);
             return await completion.Task.ConfigureAwait(false);
         }
@@ -84,16 +84,16 @@ public sealed class LanguageServerClient : IAsyncDisposable
 
     public Task NotifyAsync(string method, JsonNode? parameters = null, CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentException.ThrowIfNullOrWhiteSpace(method);
-        var message = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = parameters?.DeepClone() };
+        if (_disposed) throw new ObjectDisposedException(GetType().FullName);
+        if (string.IsNullOrWhiteSpace(method)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(method));
+        var message = new JsonObject { ["jsonrpc"] = "2.0", ["method"] = method, ["params"] = CloneNode(parameters) };
         return WriteMessageAsync(message, cancellationToken);
     }
 
     public Task OpenDocumentAsync(string uri, string languageId, int version, string text, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(uri);
-        ArgumentException.ThrowIfNullOrWhiteSpace(languageId);
+        if (string.IsNullOrWhiteSpace(uri)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(uri));
+        if (string.IsNullOrWhiteSpace(languageId)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(languageId));
         return NotifyAsync("textDocument/didOpen", new JsonObject
         {
             ["textDocument"] = new JsonObject { ["uri"] = uri, ["languageId"] = languageId, ["version"] = version, ["text"] = text }
@@ -102,7 +102,7 @@ public sealed class LanguageServerClient : IAsyncDisposable
 
     public Task ChangeDocumentAsync(string uri, int version, string text, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(uri);
+        if (string.IsNullOrWhiteSpace(uri)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(uri));
         return NotifyAsync("textDocument/didChange", new JsonObject
         {
             ["textDocument"] = new JsonObject { ["uri"] = uri, ["version"] = version },
@@ -112,12 +112,14 @@ public sealed class LanguageServerClient : IAsyncDisposable
 
     public Task CloseDocumentAsync(string uri, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(uri);
+        if (string.IsNullOrWhiteSpace(uri)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(uri));
         return NotifyAsync("textDocument/didClose", new JsonObject
         {
             ["textDocument"] = new JsonObject { ["uri"] = uri }
         }, cancellationToken);
     }
+
+    private static JsonNode? CloneNode(JsonNode? node) => node is null ? null : JsonNode.Parse(node.ToJsonString());
 
     private async Task WriteMessageAsync(JsonObject message, CancellationToken cancellationToken)
     {
@@ -181,7 +183,7 @@ public sealed class LanguageServerClient : IAsyncDisposable
         {
             while (!_lifetime.IsCancellationRequested)
             {
-                var line = await _process.StandardError.ReadLineAsync(_lifetime.Token).ConfigureAwait(false);
+                var line = await _process.StandardError.ReadLineAsync().WaitAsync(_lifetime.Token).ConfigureAwait(false);
                 if (line is null) break;
                 StandardErrorReceived?.Invoke(line);
             }
