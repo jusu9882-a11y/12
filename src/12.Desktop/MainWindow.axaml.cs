@@ -890,6 +890,23 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { GitStatusText.Text = $"Commit failed · {ex.Message}"; }
     }
 
+    private void CheckToolchains_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null)
+        {
+            ToolchainStatusText.Text = "Open a project to detect its configured native toolchains.";
+            return;
+        }
+
+        var checks = ToolchainDetector.Detect(_activeProject.Configuration);
+        ToolchainStatusText.Text = string.Join(Environment.NewLine, checks.Select(check =>
+            $"{(check.Available ? "FOUND" : "MISSING")}  {check.Name}" +
+            (string.IsNullOrWhiteSpace(check.ResolvedPath) ? "" : $" · {check.ResolvedPath}") +
+            $"{Environment.NewLine}    {check.Detail}"));
+        var available = checks.Count(check => check.Available);
+        StatusText.Text = $"Toolchain detection completed · {available}/{checks.Count} components found";
+    }
+
     private async void RefreshDevices_Click(object? sender, RoutedEventArgs e)
         => await RefreshDevicesAsync();
 
