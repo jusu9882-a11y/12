@@ -38,7 +38,15 @@
       </Grid>
     </Grid>
     <Border Grid.Row="1" Grid.Column="2" Background="#151B26" BorderBrush="#2A3547" BorderThickness="1,0,0,0" Padding="14">
-      <StackPanel Spacing="12"><TextBlock Text="PROJECT INSPECTOR" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold"/><TextBlock x:Name="InspectorNameText" Text="No project selected" Foreground="White" FontSize="15"/><TextBlock x:Name="InspectorDetailText" Text="Open a project folder to inspect its native structure and create a 12.project.json workspace configuration." Foreground="#9AAAC2" TextWrapping="Wrap" FontSize="12"/></StackPanel>
+      <StackPanel Spacing="12">
+        <TextBlock Text="PROJECT INSPECTOR" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold"/>
+        <TextBlock x:Name="InspectorNameText" Text="No project selected" Foreground="White" FontSize="15"/>
+        <TextBlock x:Name="InspectorDetailText" Text="Open a project folder to inspect its native structure and create a 12.project.json workspace configuration." Foreground="#9AAAC2" TextWrapping="Wrap" FontSize="12"/>
+        <Border Height="1" Background="#2A3547" Margin="0,8"/>
+        <DockPanel><TextBlock Text="CONNECTED DEVICES" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/><Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshDevices_Click"/></DockPanel>
+        <TextBlock x:Name="DevicesStatusText" Text="Open an Android project to query ADB devices." Foreground="#9AAAC2" FontSize="11" TextWrapping="Wrap"/>
+        <StackPanel x:Name="DeviceItems" Spacing="6"/>
+      </StackPanel>
     </Border>
     <Border Grid.Row="2" Grid.ColumnSpan="3" Background="#171E2A" Padding="12,8" BorderBrush="#2A3547" BorderThickness="0,1,0,0"><DockPanel><TextBlock Text="12" Foreground="#8FA0BA"/><TextBlock Text="  ·  Native toolchain orchestration" Foreground="#7E8DA4"/><TextBlock Text=".NET 8  ·  Avalonia" DockPanel.Dock="Right" Foreground="#7E8DA4"/><TextBlock x:Name="StatusText" Text="Ready · No workspace loaded" Foreground="#9AAAC2" FontSize="11" DockPanel.Dock="Right" Margin="0,0,24,0"/></DockPanel></Border>
   </Grid>
