@@ -6,13 +6,13 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Core", "src\12.Core\12.C
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Tests", "tests\12.Tests\12.Tests.csproj", "{D0A17E2C-7E0A-4E2D-8A8A-2D3A8C6A52C1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Desktop", "src\\12.Desktop\\12.Desktop.csproj", "{7A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Desktop", "src\12.Desktop\12.Desktop.csproj", "{7A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Adapters.Android", "src\\12.Adapters.Android\\12.Adapters.Android.csproj", "{2A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Adapters.Android", "src\12.Adapters.Android\12.Adapters.Android.csproj", "{2A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Adapters.Unreal", "src\\12.Adapters.Unreal\\12.Adapters.Unreal.csproj", "{3A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Adapters.Unreal", "src\12.Adapters.Unreal\12.Adapters.Unreal.csproj", "{3A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Adapters.Unity", "src\\12.Adapters.Unity\\12.Adapters.Unity.csproj", "{4A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "12.Adapters.Unity", "src\12.Adapters.Unity\12.Adapters.Unity.csproj", "{4A0A5D8B-1C65-4C64-A6F2-BAA3C4DF51A1}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
