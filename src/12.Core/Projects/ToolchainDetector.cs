@@ -8,14 +8,14 @@ public static class ToolchainDetector
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var android = configuration.Toolchains.Android;
-        var sdk = FirstConfigured(android.SdkPath, "ANDROID_HOME", "ANDROID_SDK_ROOT");
+        var sdk = ConfiguredOrEnvironment(android.SdkPath, "ANDROID_HOME", "ANDROID_SDK_ROOT");
         var adbName = OperatingSystem.IsWindows() ? "adb.exe" : "adb";
-        var adb = FirstConfigured(android.AdbPath, "ADB");
+        var adb = ConfiguredOrEnvironment(android.AdbPath, "ADB");
         if (string.IsNullOrWhiteSpace(adb) && !string.IsNullOrWhiteSpace(sdk))
             adb = Path.Combine(sdk, "platform-tools", adbName);
         adb ??= FindOnPath(adbName);
 
-        var javaHome = FirstConfigured(android.JavaHome, "JAVA_HOME");
+        var javaHome = ConfiguredOrEnvironment(android.JavaHome, "JAVA_HOME");
         var javaName = OperatingSystem.IsWindows() ? "java.exe" : "java";
         var java = !string.IsNullOrWhiteSpace(javaHome)
             ? Path.Combine(javaHome, "bin", javaName)
@@ -23,7 +23,7 @@ public static class ToolchainDetector
         if (string.IsNullOrWhiteSpace(java)) java = FindOnPath(javaName);
 
         var unreal = configuration.Toolchains.Unreal;
-        var engine = FirstConfigured(unreal.EnginePath, "UE_ROOT", "UNREAL_ENGINE_ROOT");
+        var engine = ConfiguredOrEnvironment(unreal.EnginePath, "UE_ROOT", "UNREAL_ENGINE_ROOT");
         var ubt = FirstConfigured(unreal.UnrealBuildToolPath);
         var uat = FirstConfigured(unreal.RunUATPath);
         if (!string.IsNullOrWhiteSpace(engine))
@@ -36,7 +36,7 @@ public static class ToolchainDetector
                 Path.Combine(engine, "Engine", "Build", "BatchFiles", "RunUAT.sh"));
         }
 
-        var unityConfigured = FirstConfigured(configuration.Toolchains.Unity.EditorPath, "UNITY_EDITOR");
+        var unityConfigured = ConfiguredOrEnvironment(configuration.Toolchains.Unity.EditorPath, "UNITY_EDITOR");
         var unity = ResolveUnityExecutable(unityConfigured);
 
         return
@@ -56,6 +56,19 @@ public static class ToolchainDetector
             new("Unity Editor", IsFile(unity), unity,
                 IsFile(unity) ? "Unity Editor executable found." : "Configure toolchains.unity.editorPath or UNITY_EDITOR.")
         ];
+    }
+
+    private static string? ConfiguredOrEnvironment(string? configured, params string[] environmentNames)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+            return Environment.ExpandEnvironmentVariables(configured);
+        foreach (var name in environmentNames)
+        {
+            var value = Environment.GetEnvironmentVariable(name);
+            if (!string.IsNullOrWhiteSpace(value))
+                return Environment.ExpandEnvironmentVariables(value);
+        }
+        return null;
     }
 
     private static string? FirstConfigured(params string?[] values)
