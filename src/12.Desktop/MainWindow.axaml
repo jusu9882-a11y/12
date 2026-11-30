@@ -20,8 +20,9 @@
     </Border>
     <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,*,150">
       <Border Background="#171E2A" Padding="14,9"><TextBlock x:Name="EditorTitleText" Text="Welcome to 12" Foreground="White" FontWeight="SemiBold"/></Border>
-      <TextBox x:Name="EditorText" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#D7E0EF" FontFamily="Cascadia Code,Consolas,monospace" FontSize="13" Padding="12"/>
-      <Grid Grid.Row="2" ColumnDefinitions="*,*">
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Background="#171E2A"><StackPanel x:Name="EditorTabs" Orientation="Horizontal" Spacing="2" Margin="6,4"/></ScrollViewer>
+      <TextBox x:Name="EditorText" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#D7E0EF" FontFamily="Cascadia Code,Consolas,monospace" FontSize="13" Padding="12"/>
+      <Grid Grid.Row="3" ColumnDefinitions="*,*">
         <Grid RowDefinitions="Auto,*,Auto">
           <TextBlock Text="INTEGRATED TERMINAL" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="8,6"/>
           <TextBox x:Name="TerminalOutputText" Grid.Row="1" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#C8D4E6" FontFamily="Cascadia Code,Consolas,monospace" FontSize="11"/>
