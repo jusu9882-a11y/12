@@ -113,7 +113,7 @@ public sealed class GitRepositoryService
 
     public async Task CreateBranchAsync(string name, CancellationToken cancellationToken = default)
     {
-        ValidateBranchName(name);
+        await ValidateBranchName(name, cancellationToken);
         var result = await RunAsync(["switch", "-c", name], cancellationToken);
         EnsureSuccess(result, $"Could not create branch '{name}'");
     }
