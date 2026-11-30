@@ -17,6 +17,7 @@ using _12.Core.Adapters;
 using _12.Core.Processes;
 using _12.Core.Projects;
 using _12.Core.Workspace;
+using _12.Core.Git;
 using _12.Adapters.Android;
 using _12.Adapters.Unreal;
 using _12.Adapters.Unity;
@@ -45,6 +46,8 @@ public sealed partial class MainWindow : Window
     }
     private readonly TerminalSession _terminal = new();
     private LanguageServerManager? _languageServers;
+    private GitRepositoryService? _gitRepository;
+    private string? _selectedGitPath;
 
     public MainWindow()
 {
@@ -115,6 +118,8 @@ public sealed partial class MainWindow : Window
             BuildOutputText.Text = $"Opened {configuration.Project.Name}{Environment.NewLine}Target: {configuration.Project.Target}{Environment.NewLine}Root: {projectRoot}{Environment.NewLine}";
             BuildButton.IsEnabled = !string.IsNullOrWhiteSpace(configuration.Project.Target);
             await RefreshExplorerAsync();
+            _gitRepository = new GitRepositoryService(projectRoot);
+            await RefreshGitAsync();
             await _terminal.StopAsync();
             TerminalOutputText.Text = string.Empty;
             await _terminal.StartAsync(projectRoot);
@@ -717,6 +722,122 @@ public sealed partial class MainWindow : Window
     }
 
 
+
+    private async Task RefreshGitAsync()
+    {
+        GitChangesItems.Children.Clear();
+        _selectedGitPath = null;
+        if (_gitRepository is null)
+        {
+            GitBranchText.Text = "No project open";
+            GitStatusText.Text = "Open a project to inspect Git.";
+            return;
+        }
+        try
+        {
+            if (!await _gitRepository.IsRepositoryAsync())
+            {
+                GitBranchText.Text = "Not a Git repository";
+                GitStatusText.Text = "Initialize or clone a repository to use source control.";
+                return;
+            }
+            var status = await _gitRepository.GetStatusAsync();
+            GitBranchText.Text = "Branch · " + status.Branch;
+            GitStatusText.Text = status.IsClean
+                ? "Working tree clean"
+                : $"{status.Changes.Count} changed file(s)" + (status.TrackingSummary is null ? string.Empty : " · " + status.TrackingSummary);
+            foreach (var change in status.Changes)
+            {
+                var item = new Button
+                {
+                    Content = $"{change.Status}  {change.Path}",
+                    Tag = change.Path,
+                    HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                    HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                    Background = Avalonia.Media.Brushes.Transparent,
+                    Foreground = Avalonia.Media.Brush.Parse("#D7E0EF"),
+                    Padding = new Avalonia.Thickness(5, 4),
+                    FontSize = 10
+                };
+                item.Click += (_, _) =>
+                {
+                    _selectedGitPath = change.Path;
+                    foreach (var child in GitChangesItems.Children.OfType<Button>())
+                        child.Background = Equals(child.Tag, change.Path)
+                            ? Avalonia.Media.Brush.Parse("#34435D")
+                            : Avalonia.Media.Brushes.Transparent;
+                    GitStatusText.Text = $"Selected · {change.Status} {change.Path}";
+                };
+                GitChangesItems.Children.Add(item);
+            }
+        }
+        catch (Exception ex)
+        {
+            GitBranchText.Text = "Git unavailable";
+            GitStatusText.Text = ex.Message;
+        }
+    }
+
+    private async void RefreshGit_Click(object? sender, RoutedEventArgs e)
+        => await RefreshGitAsync();
+
+    private async void ShowGitDiff_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null || string.IsNullOrWhiteSpace(_selectedGitPath))
+        {
+            GitStatusText.Text = "Select a changed file first.";
+            return;
+        }
+        try
+        {
+            var result = await _gitRepository.GetDiffAsync(_selectedGitPath);
+            BuildOutputText.Text = result.Success
+                ? $"GIT DIFF · {_selectedGitPath}{Environment.NewLine}{result.StandardOutput}"
+                : $"Git diff failed{Environment.NewLine}{result.StandardError}";
+            StatusText.Text = result.Success ? $"Diff loaded · {_selectedGitPath}" : "Git diff failed.";
+        }
+        catch (Exception ex) { GitStatusText.Text = ex.Message; }
+    }
+
+    private async void StageGitFile_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null || string.IsNullOrWhiteSpace(_selectedGitPath))
+        {
+            GitStatusText.Text = "Select a changed file before staging.";
+            return;
+        }
+        try
+        {
+            await _gitRepository.StageAsync(_selectedGitPath);
+            StatusText.Text = $"Staged · {_selectedGitPath}";
+            await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Stage failed · {ex.Message}"; }
+    }
+
+    private async void CommitGit_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_gitRepository is null)
+        {
+            GitStatusText.Text = "Open a Git repository first.";
+            return;
+        }
+        var message = GitCommitMessage.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            GitStatusText.Text = "Enter a commit message.";
+            return;
+        }
+        try
+        {
+            var result = await _gitRepository.CommitAsync(message);
+            BuildOutputText.Text = result.StandardOutput + result.StandardError;
+            GitCommitMessage.Text = string.Empty;
+            StatusText.Text = "Git commit created.";
+            await RefreshGitAsync();
+        }
+        catch (Exception ex) { GitStatusText.Text = $"Commit failed · {ex.Message}"; }
+    }
 
     private async void RefreshDevices_Click(object? sender, RoutedEventArgs e)
     {
