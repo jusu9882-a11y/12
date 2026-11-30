@@ -1,5 +1,6 @@
 using _12.Core.Adapters;
 using _12.Core.Processes;
+using _12.Core.Projects;
 
 namespace _12.Adapters.Unity;
 
@@ -19,7 +20,7 @@ public sealed class UnityAdapter(ProcessRunner runner) : IProjectAdapter
     {
         var root = Path.GetFullPath(request.Project.ProjectRoot); var editor = ResolveEditor(request.Project.Configuration.Toolchains.Unity.EditorPath);
         if (string.IsNullOrWhiteSpace(editor) || !File.Exists(editor)) return new(false, null, null, TimeSpan.Zero, "Unity Editor executable not found.");
-        var profile = request.Project.Configuration.BuildProfiles.TryGetValue(request.Profile, out var p) ? p : new Core.Projects.BuildProfile();
+        var profile = request.Project.Configuration.BuildProfiles.TryGetValue(request.Profile, out var p) ? p : new BuildProfile();
         var target = request.Target ?? (string.IsNullOrWhiteSpace(profile.Platform) ? "StandaloneWindows64" : profile.Platform);
         var outputPath = Path.Combine(root, "Builds", target, Path.GetFileName(root) + GetExtension(target));
         var args = new List<string> { "-batchmode", "-quit", "-projectPath", root, "-executeMethod", "Twelve.Editor.BuildAutomation.PerformBuild", "-logFile", "-", "-12BuildTarget", target, "-12OutputPath", outputPath, "-12Configuration", profile.Configuration };
