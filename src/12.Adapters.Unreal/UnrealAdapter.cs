@@ -68,5 +68,5 @@ public sealed class UnrealAdapter(ProcessRunner runner) : IProjectAdapter
     }
 
     private static string? Resolve(string configured, string environment) => !string.IsNullOrWhiteSpace(configured) ? Environment.ExpandEnvironmentVariables(configured) : Environment.GetEnvironmentVariable(environment);
-    private static string ResolveTool(string configured, string root, params string[] parts) => !string.IsNullOrWhiteSpace(configured) ? Path.GetFullPath(configured) : Path.Combine([root, .. parts]);
+    private static string ResolveTool(string configured, string root, params string[] parts) => !string.IsNullOrWhiteSpace(configured) ? Path.GetFullPath(configured) : Path.Combine(new[] { root }.Concat(parts).ToArray());
 }
