@@ -38,7 +38,12 @@ public sealed class LanguageServerManager : IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             if (_documents.ContainsKey(uri)) return true;
-            if (!_clients.TryGetValue(languageId, out var client) || !client.IsRunning)
+            if (_clients.TryGetValue(languageId, out var existing) && !existing.IsRunning)
+            {
+                await existing.DisposeAsync().ConfigureAwait(false);
+                _clients.Remove(languageId);
+            }
+            if (!_clients.TryGetValue(languageId, out var client))
             {
                 client = LanguageServerClient.Start(configuration.Command, configuration.Arguments, _root, configuration.Environment);
                 client.NotificationReceived += (_, message) => NotificationReceived?.Invoke(languageId, JsonNode.Parse(message.GetRawText()));
