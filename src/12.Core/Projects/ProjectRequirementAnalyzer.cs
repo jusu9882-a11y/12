@@ -18,7 +18,7 @@ public static class ProjectRequirementAnalyzer
         {
             "android-native" => AnalyzeAndroid(root, toolchains.Android),
             "unreal" => AnalyzeUnreal(root, toolchains.Unreal),
-            "unity" => AnalyzeUnity(root),
+            "unity" => AnalyzeUnity(root, toolchains.Unity),
             _ => []
         };
     }
@@ -222,7 +222,7 @@ public static class ProjectRequirementAnalyzer
         }
     }
 
-    private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnity(string root)
+    private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnity(string root, UnityToolchain toolchain)
     {
         var assets = Directory.Exists(Path.Combine(root, "Assets"));
         var settingsPath = Path.Combine(root, "ProjectSettings");
@@ -233,16 +233,38 @@ public static class ProjectRequirementAnalyzer
         var versionMatch = versionText is null ? null : Regex.Match(versionText,
             @"(?m)^m_EditorVersion:\s*(\d+\.\d+\.\d+[a-zA-Z0-9.-]*)\s*$");
         var version = versionMatch is { Success: true } ? versionMatch.Groups[1].Value : null;
+        var installedVersion = FindUnityInstallationVersion(toolchain.EditorPath);
+        var versionAvailable = version is not null && (installedVersion is null
+            || string.Equals(version, installedVersion, StringComparison.OrdinalIgnoreCase));
         return
         [
             new("Unity Assets directory", assets, true, assets ? "Assets directory found." : "Required Assets directory is missing."),
             new("Unity ProjectSettings directory", settings, true, settings ? "ProjectSettings directory found." : "Required ProjectSettings directory is missing."),
             new("Unity package manifest", manifest, true, manifest ? "Packages/manifest.json found." : "Required Packages/manifest.json is missing."),
-            new("Unity editor version", version is not null, false,
-                version is not null ? $"Project was created with Unity {version}. Confirm the configured Editor is compatible."
-                    : !File.Exists(versionPath) ? "ProjectSettings/ProjectVersion.txt is missing; the project Editor version cannot be determined."
-                    : "ProjectVersion.txt does not contain a recognized m_EditorVersion value.")
+            new("Unity editor version", versionAvailable, false,
+                version is null ? !File.Exists(versionPath) ? "ProjectSettings/ProjectVersion.txt is missing; the project Editor version cannot be determined."
+                    : "ProjectVersion.txt does not contain a recognized m_EditorVersion value."
+                    : installedVersion is null ? $"Project requires Unity {version}. The configured Editor installation version could not be determined; verify compatibility."
+                    : string.Equals(version, installedVersion, StringComparison.OrdinalIgnoreCase)
+                        ? $"Configured Unity Editor version {installedVersion} matches the project version."
+                        : $"Project requires Unity {version}, but the configured Editor appears to be {installedVersion}. Configure the matching Editor version.")
         ];
+    }
+
+
+    private static string? FindUnityInstallationVersion(string? editorPath)
+    {
+        if (string.IsNullOrWhiteSpace(editorPath)) return null;
+        var expanded = Environment.ExpandEnvironmentVariables(editorPath);
+        var versionPattern = new Regex(@"^\d+\.\d+\.\d+[a-zA-Z0-9.-]*$", RegexOptions.CultureInvariant);
+        var current = File.Exists(expanded)
+            ? new FileInfo(expanded).Directory
+            : new DirectoryInfo(expanded);
+        for (var depth = 0; current is not null && depth < 8; depth++, current = current.Parent)
+        {
+            if (versionPattern.IsMatch(current.Name)) return current.Name;
+        }
+        return null;
     }
 
     private static string? FindStringSetting(IEnumerable<string> files, string pattern)
