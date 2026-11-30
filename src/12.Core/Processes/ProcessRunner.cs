@@ -55,6 +55,7 @@ public sealed class ProcessRunner
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             await process.WaitForExitAsync(CancellationToken.None);
+            try { await Task.WhenAll(stdout, stderr); } catch (OperationCanceledException) { }
             throw;
         }
         await Task.WhenAll(stdout, stderr);
