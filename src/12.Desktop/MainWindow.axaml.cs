@@ -248,7 +248,7 @@ public sealed partial class MainWindow : Window
         var line = 0;
         var lastNewLine = -1;
         for (var i = 0; i < before.Length; i++)
-            if (before[i] == '\\n') { line++; lastNewLine = i; }
+            if (before[i] == '\n') { line++; lastNewLine = i; }
         return (line, caret - lastNewLine - 1);
     }
 
@@ -309,7 +309,7 @@ public sealed partial class MainWindow : Window
             var summary = contents.ValueKind == JsonValueKind.String ? contents.GetString() :
                 contents.ValueKind == JsonValueKind.Object && contents.TryGetProperty("value", out var valueNode) ? valueNode.GetString() :
                 contents.ValueKind == JsonValueKind.Array ? string.Join(" ", contents.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : x.ToString())) : contents.ToString();
-            StatusText.Text = string.IsNullOrWhiteSpace(summary) ? "No hover information." : "Hover · " + summary.Replace("\\r", " ").Replace("\\n", " ");
+            StatusText.Text = string.IsNullOrWhiteSpace(summary) ? "No hover information." : "Hover · " + summary.Replace("\r", " ").Replace("\n", " ");
         }
         catch (Exception ex) { StatusText.Text = $"Hover request failed · {ex.Message}"; }
     }
@@ -352,7 +352,7 @@ public sealed partial class MainWindow : Window
             {
                 var line = start.TryGetProperty("line", out var lineNode) ? lineNode.GetInt32() : 0;
                 var character = start.TryGetProperty("character", out var characterNode) ? characterNode.GetInt32() : 0;
-                var lines = (EditorText.Text ?? string.Empty).Split('\\n');
+                var lines = (EditorText.Text ?? string.Empty).Split('\n');
                 var offset = 0;
                 for (var i = 0; i < Math.Min(line, lines.Length); i++) offset += lines[i].Length + 1;
                 EditorText.CaretIndex = Math.Clamp(offset + character, 0, (EditorText.Text ?? string.Empty).Length);
