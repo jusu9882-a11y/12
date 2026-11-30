@@ -1,1 +1,2 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><RootNamespace>_12.Adapters.Unity</RootNamespace><AssemblyName>12.Adapters.Unity</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../12.Core/12.Core.csproj" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><RootNamespace>_12.Adapters.Unity</RootNamespace><AssemblyName>12.Adapters.Unity</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../12.Core/12.Core.csproj" /></ItemGroup>  <ItemGroup><EmbeddedResource Include="Editor/BuildAutomation.cs" /></ItemGroup>
+</Project>
