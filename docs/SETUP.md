@@ -85,3 +85,8 @@ When a configured server supports the relevant LSP feature:
 - **F12** navigates to the first returned definition inside the current workspace. External paths are blocked.
 
 These features are server-dependent. Unsupported methods or unavailable servers are reported in the IDE status line; 12 does not fabricate completions or symbol information.
+
+
+## Project toolchain settings
+
+Open a project and use **Project Inspector → Native Toolchains → Settings** to configure project-specific Android SDK, NDK, ADB, Java, Gradle, Unreal Engine, UnrealBuildTool, RunUAT, and Unity Editor paths. Directory and executable fields include native file pickers. Saving updates only the `toolchains` section of the active `12.project.json`; project metadata, build profiles, deployment settings, and language-server configuration are preserved. Leave a field blank to allow the supported environment-variable or PATH fallback. Use **Detect** after saving to inspect which components are found. Detection checks path existence, not SDK completeness, licenses, or version compatibility.
