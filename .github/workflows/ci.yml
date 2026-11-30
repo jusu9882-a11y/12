@@ -144,6 +144,19 @@ jobs:
             "$hash  $(Split-Path $file -Leaf)"
           }
           $lines | Set-Content -Path "artifacts/SHA256SUMS.txt" -Encoding ascii
+      - name: Configure Windows crash diagnostics
+        shell: pwsh
+        run: |
+          $dumpDir = Join-Path $env:RUNNER_TEMP "12-crash-dumps"
+          New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
+          $key = "HKCU:\\Software\\Microsoft\\Windows\\Windows Error Reporting\\LocalDumps\\12.exe"
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpFolder -Value $dumpDir -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpType -Value 2 -PropertyType DWord -Force | Out-Null
+          New-ItemProperty -Path $key -Name DumpCount -Value 5 -PropertyType DWord -Force | Out-Null
+          "DOTNET_DbgEnableMiniDump=1" | Add-Content $env:GITHUB_ENV
+          "DOTNET_DbgMiniDumpType=2" | Add-Content $env:GITHUB_ENV
+          "DOTNET_DbgMiniDumpName=$dumpDir\\dotnet-%p.dmp" | Add-Content $env:GITHUB_ENV
       - name: Smoke-test portable application startup
         shell: pwsh
         run: |
@@ -158,6 +171,13 @@ jobs:
             throw "Portable application exited during startup smoke test (exit code $($process.ExitCode))"
           }
           Stop-Process -Id $process.Id -Force
+      - name: Upload Windows startup crash diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 12-windows-startup-diagnostics
+          path: ${{ runner.temp }}\\12-crash-dumps\\**
+          if-no-files-found: warn
       - name: Smoke-test installer, launch, and uninstall
         shell: pwsh
         run: |
