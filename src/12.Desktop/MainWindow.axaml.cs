@@ -34,7 +34,7 @@ public sealed partial class MainWindow : Window
     private EditorDocument? _activeDocument;
     private bool _loadingEditor;
     private readonly RegistryOptions _registryOptions = new(ThemeName.DarkPlus);
-    private TextMate.TextMate.Installation? _textMateInstallation;
+    private AvaloniaEdit.TextMate.TextMate.Installation? _textMateInstallation;
     private CompletionWindow? _completionWindow;
 
     private sealed class EditorDocument
