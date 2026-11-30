@@ -1,10 +1,17 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace _12.Core.Projects;
 
 public sealed record ProjectConfiguration
 {
+    private sealed class KebabCaseNamingPolicy : JsonNamingPolicy
+    {
+        public override string ConvertName(string name) =>
+            Regex.Replace(name, "([a-z0-9])([A-Z])", "$1-$2").Replace('_', '-').ToLowerInvariant();
+    }
+
     public const int CurrentVersion = 1;
     [JsonPropertyName("$schema")]
     public string Schema { get; init; } = "https://12-ide.dev/schemas/project.schema.json";
@@ -21,7 +28,7 @@ public sealed record ProjectConfiguration
 
     public static ProjectConfiguration Load(string path)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(path));
         var json = File.ReadAllText(path);
         var value = JsonSerializer.Deserialize<ProjectConfiguration>(json, JsonOptions)
             ?? throw new InvalidDataException("Project configuration is empty or invalid.");
@@ -32,7 +39,7 @@ public sealed record ProjectConfiguration
 
     public async Task SaveAsync(string path, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(path));
         var fullPath = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         var temporaryPath = fullPath + ".tmp";
@@ -44,7 +51,7 @@ public sealed record ProjectConfiguration
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower) }
+        Converters = { new JsonStringEnumConverter(new KebabCaseNamingPolicy()) }
     };
 }
 
