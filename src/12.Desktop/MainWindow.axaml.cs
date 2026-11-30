@@ -99,14 +99,46 @@ public sealed partial class MainWindow : Window
             var target = discovered.FirstOrDefault(p => string.Equals(Path.GetFullPath(p.RootPath), Path.GetFullPath(path), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) ?? discovered.FirstOrDefault();
             var projectRoot = target?.RootPath ?? path;
             var configPath = Path.Combine(projectRoot, "12.project.json");
+            var detectedType = target?.Target switch { ProjectTarget.AndroidNative => "android-native", ProjectTarget.Unreal => "unreal", ProjectTarget.Unity => "unity", _ => "" };
             ProjectConfiguration configuration;
-            if (File.Exists(configPath)) configuration = ProjectConfiguration.Load(configPath);
+            string? recoveryBackupPath = null;
+            if (File.Exists(configPath))
+            {
+                try
+                {
+                    configuration = ProjectConfiguration.Load(configPath);
+                    var existingValidation = ProjectConfigurationValidator.Validate(configuration, configPath);
+                    if (!existingValidation.IsValid)
+                        throw new InvalidDataException(string.Join(Environment.NewLine, existingValidation.Errors.Select(issue => $"{issue.Code}: {issue.Message}")));
+                }
+                catch (Exception configError) when (configError is JsonException or InvalidDataException or NotSupportedException)
+                {
+                    if (string.IsNullOrWhiteSpace(detectedType))
+                        throw new InvalidDataException("The existing 12.project.json is invalid and no supported project type could be detected. The original file was kept unchanged. " + configError.Message, configError);
+
+                    var recoveryWindow = new ProjectConfigurationRecoveryWindow(configPath, configError.Message);
+                    if (!await recoveryWindow.ShowDialog<bool>(this))
+                    {
+                        StatusText.Text = "Project opening cancelled · original 12.project.json was preserved.";
+                        return;
+                    }
+
+                    configuration = new ProjectConfiguration
+                    {
+                        Project = new ProjectMetadata { Name = Path.GetFileName(projectRoot), Target = detectedType, Root = "." }
+                    };
+                    var recoveryValidation = ProjectConfigurationValidator.Validate(configuration, configPath);
+                    if (!recoveryValidation.IsValid)
+                        throw new InvalidDataException(string.Join(Environment.NewLine, recoveryValidation.Errors.Select(issue => $"{issue.Code}: {issue.Message}")));
+
+                    recoveryBackupPath = await ProjectConfigurationRecovery.BackupAndReplaceWithDefaultsAsync(configPath, configuration);
+                }
+            }
             else
             {
-                var type = target?.Target switch { ProjectTarget.AndroidNative => "android-native", ProjectTarget.Unreal => "unreal", ProjectTarget.Unity => "unity", _ => "" };
-                if (string.IsNullOrWhiteSpace(type))
+                if (string.IsNullOrWhiteSpace(detectedType))
                     throw new InvalidDataException("No supported Android, Unreal, or Unity project was detected. No 12.project.json file was created.");
-                configuration = new ProjectConfiguration { Project = new ProjectMetadata { Name = Path.GetFileName(projectRoot), Target = type, Root = "." } };
+                configuration = new ProjectConfiguration { Project = new ProjectMetadata { Name = Path.GetFileName(projectRoot), Target = detectedType, Root = "." } };
                 var initialValidation = ProjectConfigurationValidator.Validate(configuration, configPath);
                 if (!initialValidation.IsValid)
                     throw new InvalidDataException(string.Join(Environment.NewLine, initialValidation.Errors.Select(issue => $"{issue.Code}: {issue.Message}")));
@@ -167,7 +199,8 @@ public sealed partial class MainWindow : Window
             InspectorNameText.Text = configuration.Project.Name;
             InspectorDetailText.Text = $"Target: {configuration.Project.Target}\nRoot: {projectRoot}";
             StatusText.Text = $"Workspace loaded · {projectRoot}";
-            BuildOutputText.Text = $"Opened {configuration.Project.Name}{Environment.NewLine}Target: {configuration.Project.Target}{Environment.NewLine}Root: {projectRoot}{Environment.NewLine}";
+            BuildOutputText.Text = $"Opened {configuration.Project.Name}{Environment.NewLine}Target: {configuration.Project.Target}{Environment.NewLine}Root: {projectRoot}{Environment.NewLine}" +
+                (recoveryBackupPath is null ? string.Empty : $"[recovery] Previous configuration backed up to: {recoveryBackupPath}{Environment.NewLine}");
             BuildButton.IsEnabled = !string.IsNullOrWhiteSpace(configuration.Project.Target) && configuration.BuildProfiles.Count > 0;
             await RefreshExplorerAsync();
             _gitRepository = new GitRepositoryService(projectRoot);
