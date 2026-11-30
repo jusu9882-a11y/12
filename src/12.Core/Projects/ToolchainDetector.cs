@@ -20,7 +20,7 @@ public static class ToolchainDetector
         var java = !string.IsNullOrWhiteSpace(javaHome)
             ? Path.Combine(javaHome, "bin", javaName)
             : FindOnPath(javaName);
-        if (string.IsNullOrWhiteSpace(java)) java = FindOnPath(javaName);
+        if (!IsFile(java)) java = FindOnPath(javaName);
 
         var unreal = configuration.Toolchains.Unreal;
         var engine = ConfiguredOrEnvironment(unreal.EnginePath, "UE_ROOT", "UNREAL_ENGINE_ROOT");
