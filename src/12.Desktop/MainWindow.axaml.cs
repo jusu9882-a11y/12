@@ -41,8 +41,8 @@ public sealed partial class MainWindow : Window
 
     private sealed class EditorDocument
     {
-        public required string Path { get; init; }
-        public required string Text { get; set; }
+        public string Path { get; init; } = string.Empty;
+        public string Text { get; set; } = string.Empty;
         public bool IsDirty { get; set; }
     }
     private readonly TerminalSession _terminal = new();
