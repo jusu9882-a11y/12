@@ -125,17 +125,18 @@ public sealed class GitRepositoryServiceTests
             await RunGitAsync(local, "push", "-u", "origin", "HEAD");
 
             var git = new GitRepositoryService(local);
+            var branch = (await git.GetStatusAsync()).Branch;
             var remotes = await git.GetRemotesAsync();
             var origin = Assert.Single(remotes);
             Assert.Equal("origin", origin.Name);
             Assert.Equal(remote, origin.FetchUrl);
             Assert.Equal(remote, origin.PushUrl);
-            Assert.Equal("origin/master", await git.GetUpstreamAsync());
+            Assert.Equal($"origin/{branch}", await git.GetUpstreamAsync());
 
             await RunGitAsync(local, "branch", "--unset-upstream");
             Assert.Null(await git.GetUpstreamAsync());
-            await git.SetUpstreamAsync("origin", "master");
-            Assert.Equal("origin/master", await git.GetUpstreamAsync());
+            await git.SetUpstreamAsync("origin", branch);
+            Assert.Equal($"origin/{branch}", await git.GetUpstreamAsync());
             var fetch = await git.FetchAsync();
             Assert.True(fetch.Success, fetch.StandardError);
         }
