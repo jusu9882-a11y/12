@@ -198,7 +198,10 @@ public sealed partial class MainWindow : Window
         _activeDocument.Text = EditorText.Text ?? string.Empty;
         _activeDocument.IsDirty = true;
         if (_workspaceFiles is not null && _languageServers is not null)
-            await _languageServers.ChangeDocumentAsync(Path.Combine(_workspaceFiles.Root, _activeDocument.Path), _activeDocument.Text);
+        {
+            try { await _languageServers.ChangeDocumentAsync(Path.Combine(_workspaceFiles.Root, _activeDocument.Path), _activeDocument.Text); }
+            catch (Exception ex) { StatusText.Text = $"Language server update failed · {ex.Message}"; }
+        }
         EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
         StatusText.Text = $"Unsaved changes · {_activeDocument.Path}";
         RenderEditorTabs();
