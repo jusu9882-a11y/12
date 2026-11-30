@@ -1,4 +1,11 @@
 using Avalonia.Controls;
+using Avalonia.Media;
+using AvaloniaEdit;
+using AvaloniaEdit.CodeCompletion;
+using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
+using AvaloniaEdit.TextMate;
+using TextMateSharp.Grammars;
 using System.Text.Json;
 using Avalonia.Interactivity;
 using Avalonia.Input;
@@ -26,7 +33,9 @@ public sealed partial class MainWindow : Window
     private readonly Dictionary<string, EditorDocument> _documents = new(StringComparer.Ordinal);
     private EditorDocument? _activeDocument;
     private bool _loadingEditor;
-    private readonly List<string> _completionInsertTexts = [];
+    private readonly RegistryOptions _registryOptions = new(ThemeName.DarkPlus);
+    private TextMate.TextMate.Installation? _textMateInstallation;
+    private CompletionWindow? _completionWindow;
 
     private sealed class EditorDocument
     {
@@ -42,10 +51,15 @@ public sealed partial class MainWindow : Window
     InitializeComponent();
     EditorText.TextChanged += EditorText_TextChanged;
     EditorText.KeyDown += EditorText_KeyDown;
+    EditorText.Options.HighlightCurrentLine = true;
+    EditorText.Options.EnableTextDragDrop = true;
+    _textMateInstallation = EditorText.InstallTextMate(_registryOptions);
     _terminal.OutputReceived += (stream, line) => Dispatcher.UIThread.Post(() =>
         TerminalOutputText.Text += $"[{stream}] {line}{Environment.NewLine}");
     Closed += async (_, _) =>
     {
+        _completionWindow?.Close();
+        _textMateInstallation?.Dispose();
         if (_languageServers is not null) await _languageServers.DisposeAsync();
         await _terminal.DisposeAsync();
     };
@@ -104,6 +118,7 @@ public sealed partial class MainWindow : Window
             await _terminal.StartAsync(projectRoot);
             TerminalOutputText.Text += $"[system] Working directory: {projectRoot}{Environment.NewLine}";
             EditorTitleText.Text = "Select a source file from Explorer";
+            _textMateInstallation?.SetGrammar(null);
             EditorText.Text = "Your project files will open here. 12 edits the original files in place.";
             EditorText.IsReadOnly = true;
             SaveButton.IsEnabled = false;
@@ -185,6 +200,7 @@ public sealed partial class MainWindow : Window
         _loadingEditor = true;
         EditorText.Text = document.Text;
         EditorText.IsReadOnly = false;
+        ApplyEditorGrammar(document.Path);
         _loadingEditor = false;
         EditorTitleText.Text = document.Path + (document.IsDirty ? "  •  Modified" : string.Empty);
         SaveButton.IsEnabled = true;
@@ -192,7 +208,7 @@ public sealed partial class MainWindow : Window
         StatusText.Text = $"Opened · {document.Path}";
     }
 
-    private async void EditorText_TextChanged(object? sender, TextChangedEventArgs e)
+    private async void EditorText_TextChanged(object? sender, EventArgs e)
     {
         if (_loadingEditor || _activeDocument is null) return;
         _activeDocument.Text = EditorText.Text ?? string.Empty;
@@ -259,7 +275,7 @@ public sealed partial class MainWindow : Window
             var lines = (EditorText.Text ?? string.Empty).Split('\n');
             var offset = 0;
             for (var i = 0; i < Math.Min(Math.Max(line, 0), lines.Length); i++) offset += lines[i].Length + 1;
-            EditorText.CaretIndex = Math.Clamp(offset, 0, (EditorText.Text ?? string.Empty).Length);
+            EditorText.CaretOffset = Math.Clamp(offset, 0, (EditorText.Text ?? string.Empty).Length);
             EditorText.Focus();
             StatusText.Text = $"Diagnostic location · {Path.GetFileName(fullPath)}:{line + 1}";
         }
@@ -273,16 +289,6 @@ public sealed partial class MainWindow : Window
         {
             e.Handled = true;
             await RequestCompletionsAsync();
-        }
-        else if (e.Key == Key.Tab && _completionInsertTexts.Count > 0)
-        {
-            e.Handled = true;
-            var insertion = _completionInsertTexts[0];
-            var caret = EditorText.CaretIndex;
-            var text = EditorText.Text ?? string.Empty;
-            EditorText.Text = text.Insert(caret, insertion);
-            EditorText.CaretIndex = caret + insertion.Length;
-            _completionInsertTexts.Clear();
         }
         else if (e.Key == Key.F12)
         {
@@ -299,7 +305,7 @@ public sealed partial class MainWindow : Window
     private (int Line, int Character) GetEditorPosition()
     {
         var text = EditorText.Text ?? string.Empty;
-        var caret = Math.Clamp(EditorText.CaretIndex, 0, text.Length);
+        var caret = Math.Clamp(EditorText.CaretOffset, 0, text.Length);
         var before = text.AsSpan(0, caret);
         var line = 0;
         var lastNewLine = -1;
@@ -317,12 +323,12 @@ public sealed partial class MainWindow : Window
             var result = await _languageServers.RequestDocumentAsync(
                 Path.Combine(_workspaceFiles.Root, _activeDocument.Path),
                 "textDocument/completion", position.Line, position.Character);
-            _completionInsertTexts.Clear();
             if (result is not { } value || value.ValueKind == JsonValueKind.Null)
             {
                 StatusText.Text = "No completion response from the configured language server.";
                 return;
             }
+
             var items = value.ValueKind == JsonValueKind.Array ? value :
                 value.TryGetProperty("items", out var list) ? list : default;
             if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() == 0)
@@ -330,21 +336,79 @@ public sealed partial class MainWindow : Window
                 StatusText.Text = "No code completions at this position.";
                 return;
             }
-            var labels = new List<string>();
-            foreach (var item in items.EnumerateArray().Take(8))
+
+            _completionWindow?.Close();
+            var window = new CompletionWindow(EditorText.TextArea);
+            _completionWindow = window;
+            window.Closed += (_, _) => { if (ReferenceEquals(_completionWindow, window)) _completionWindow = null; };
+
+            var source = EditorText.Text ?? string.Empty;
+            var caret = Math.Clamp(EditorText.CaretOffset, 0, source.Length);
+            var wordStart = caret;
+            while (wordStart > 0 && (char.IsLetterOrDigit(source[wordStart - 1]) || source[wordStart - 1] == '_'))
+                wordStart--;
+
+            var count = 0;
+            foreach (var item in items.EnumerateArray().Take(50))
             {
                 var label = item.TryGetProperty("label", out var labelNode) ? labelNode.GetString() : null;
                 var insertion = item.TryGetProperty("insertText", out var insertNode) ? insertNode.GetString() : label;
+                var description = item.TryGetProperty("detail", out var detailNode) ? detailNode.GetString() : string.Empty;
                 if (item.TryGetProperty("textEdit", out var edit) && edit.TryGetProperty("newText", out var newText))
+                {
                     insertion = newText.GetString() ?? insertion;
-                if (string.IsNullOrEmpty(insertion)) continue;
-                _completionInsertTexts.Add(insertion);
-                labels.Add(label ?? insertion);
+                    if (edit.TryGetProperty("range", out var range) &&
+                        range.TryGetProperty("start", out var rangeStart) &&
+                        range.TryGetProperty("end", out var rangeEnd))
+                    {
+                        wordStart = GetOffsetForPosition(source, rangeStart.GetProperty("line").GetInt32(), rangeStart.GetProperty("character").GetInt32());
+                        caret = GetOffsetForPosition(source, rangeEnd.GetProperty("line").GetInt32(), rangeEnd.GetProperty("character").GetInt32());
+                    }
+                }
+                if (string.IsNullOrWhiteSpace(insertion)) continue;
+                window.CompletionList.CompletionData.Add(new LspCompletionData(label ?? insertion, insertion, description ?? string.Empty));
+                count++;
             }
-            StatusText.Text = labels.Count == 0 ? "No usable completion items." :
-                "Completions: " + string.Join(" · ", labels) + "   (Tab accepts the first)";
+
+            if (count == 0)
+            {
+                window.Close();
+                StatusText.Text = "No usable completion items.";
+                return;
+            }
+
+            window.StartOffset = Math.Clamp(wordStart, 0, source.Length);
+            window.EndOffset = Math.Clamp(caret, window.StartOffset, source.Length);
+            window.Show();
+            StatusText.Text = $"Code completion · {count} suggestions · type to filter, Enter or Tab to accept.";
         }
         catch (Exception ex) { StatusText.Text = $"Completion request failed · {ex.Message}"; }
+    }
+
+    private sealed class LspCompletionData(string label, string insertion, string description) : ICompletionData
+    {
+        public IImage Image => null!;
+        public string Text { get; } = label;
+        public object Content => Text;
+        public object Description => description;
+        public double Priority => 0;
+
+        public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
+            => textArea.Document.Replace(completionSegment, insertion);
+    }
+
+    private void ApplyEditorGrammar(string filePath)
+    {
+        if (_textMateInstallation is null) return;
+        try
+        {
+            var language = _registryOptions.GetLanguageByExtension(Path.GetExtension(filePath));
+            _textMateInstallation.SetGrammar(_registryOptions.GetScopeByLanguageId(language.Id));
+        }
+        catch
+        {
+            _textMateInstallation.SetGrammar(null);
+        }
     }
 
     private async Task ShowHoverAsync()
@@ -411,7 +475,7 @@ public sealed partial class MainWindow : Window
                 var lines = (EditorText.Text ?? string.Empty).Split('\n');
                 var offset = 0;
                 for (var i = 0; i < Math.Min(line, lines.Length); i++) offset += lines[i].Length + 1;
-                EditorText.CaretIndex = Math.Clamp(offset + character, 0, (EditorText.Text ?? string.Empty).Length);
+                EditorText.CaretOffset = Math.Clamp(offset + character, 0, (EditorText.Text ?? string.Empty).Length);
                 EditorText.Focus();
             }
             StatusText.Text = $"Definition · {relative}";
@@ -494,14 +558,13 @@ public sealed partial class MainWindow : Window
         var query = FindText.Text ?? string.Empty;
         var source = EditorText.Text ?? string.Empty;
         if (query.Length == 0) { StatusText.Text = "Enter text to find."; return; }
-        var start = Math.Clamp(EditorText.CaretIndex, 0, source.Length);
+        var start = Math.Clamp(EditorText.CaretOffset, 0, source.Length);
         var index = source.IndexOf(query, start, StringComparison.OrdinalIgnoreCase);
         if (index < 0) index = source.IndexOf(query, 0, StringComparison.OrdinalIgnoreCase);
         if (index < 0) { StatusText.Text = $"Not found · {query}"; return; }
         EditorText.Focus();
-        EditorText.SelectionStart = index;
-        EditorText.SelectionEnd = index + query.Length;
-        EditorText.CaretIndex = index + query.Length;
+        EditorText.Select(index, query.Length);
+        EditorText.CaretOffset = index + query.Length;
         StatusText.Text = $"Found · position {index + 1}";
     }
 
@@ -584,6 +647,7 @@ public sealed partial class MainWindow : Window
                 _loadingEditor = true;
                 EditorText.Text = string.Empty;
                 EditorText.IsReadOnly = true;
+                _textMateInstallation?.SetGrammar(null);
                 _loadingEditor = false;
                 EditorTitleText.Text = "Select a source file from Explorer";
                 SaveButton.IsEnabled = false;
