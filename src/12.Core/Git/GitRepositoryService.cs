@@ -103,6 +103,70 @@ public sealed class GitRepositoryService
         return result;
     }
 
+    public async Task<IReadOnlyList<string>> GetLocalBranchesAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await RunAsync(["for-each-ref", "--format=%(refname:short)", "refs/heads"], cancellationToken);
+        EnsureSuccess(result, "Could not list local Git branches");
+        return result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    public async Task CreateBranchAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ValidateBranchName(name);
+        var result = await RunAsync(["switch", "-c", name], cancellationToken);
+        EnsureSuccess(result, $"Could not create branch '{name}'");
+    }
+
+    public async Task SwitchBranchAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ValidateBranchName(name);
+        var status = await GetStatusAsync(cancellationToken);
+        if (!status.IsClean)
+            throw new InvalidOperationException("Branch switching is blocked while the working tree has changes. Commit or safely stash them first.");
+        var result = await RunAsync(["switch", name], cancellationToken);
+        EnsureSuccess(result, $"Could not switch to branch '{name}'");
+    }
+
+    public async Task DeleteBranchAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ValidateBranchName(name);
+        var status = await GetStatusAsync(cancellationToken);
+        if (string.Equals(status.Branch, name, StringComparison.Ordinal))
+            throw new InvalidOperationException("The currently checked-out branch cannot be deleted.");
+        var result = await RunAsync(["branch", "-d", name], cancellationToken);
+        EnsureSuccess(result, $"Could not delete branch '{name}'. Git will refuse deletion if it is not merged.");
+    }
+
+    public async Task<IReadOnlyList<string>> GetConflictedFilesAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await RunAsync(["diff", "--name-only", "--diff-filter=U", "-z"], cancellationToken);
+        EnsureSuccess(result, "Could not inspect merge conflicts");
+        return result.StandardOutput.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToArray();
+    }
+
+    public async Task<GitCommandResult> MergeBranchAsync(string name, CancellationToken cancellationToken = default)
+    {
+        ValidateBranchName(name);
+        var status = await GetStatusAsync(cancellationToken);
+        if (!status.IsClean)
+            throw new InvalidOperationException("Merge is blocked while the working tree has changes. Commit or safely stash them first.");
+        return await RunAsync(["merge", "--no-edit", name], cancellationToken);
+    }
+
+    public async Task AbortMergeAsync(CancellationToken cancellationToken = default)
+    {
+        var result = await RunAsync(["merge", "--abort"], cancellationToken);
+        EnsureSuccess(result, "Could not abort the current merge");
+    }
+
+    private async Task ValidateBranchName(string name, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Branch name cannot be empty.", nameof(name));
+        var result = await RunAsync(["check-ref-format", "--branch", name], cancellationToken);
+        EnsureSuccess(result, "The branch name is invalid");
+    }
+
     private string ValidateRelativePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Value cannot be null or whitespace.", nameof(path));
