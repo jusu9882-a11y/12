@@ -171,6 +171,40 @@ jobs:
             throw "Portable application exited during startup smoke test (exit code $($process.ExitCode))"
           }
           Stop-Process -Id $process.Id -Force
+      - name: Capture Windows application crash events
+        if: always()
+        shell: pwsh
+        run: |
+          $dumpDir = Join-Path $env:RUNNER_TEMP "12-crash-dumps"
+          New-Item -ItemType Directory -Force -Path $dumpDir | Out-Null
+          $since = (Get-Date).AddMinutes(-15)
+          $events = Get-WinEvent -FilterHashtable @{ LogName = "Application"; StartTime = $since } -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -in @("Application Error", "Windows Error Reporting", ".NET Runtime") -or $_.Message -match "12.exe|12.dll" } |
+            Select-Object TimeCreated, ProviderName, Id, LevelDisplayName, Message
+          $events | Format-List | Out-String -Width 4096 |
+            Set-Content -Path (Join-Path $dumpDir "application-crash-events.txt")
+      - name: Analyze .NET startup crash dump
+        if: always()
+        shell: pwsh
+        run: |
+          $dumpDir = Join-Path $env:RUNNER_TEMP "12-crash-dumps"
+          $dumps = @(Get-ChildItem -Path $dumpDir -Filter "*.dmp" -File -ErrorAction SilentlyContinue)
+          if ($dumps.Count -eq 0) {
+            "No .NET dump was produced." | Set-Content (Join-Path $dumpDir "dump-analysis.txt")
+            exit 0
+          }
+          dotnet tool install --global dotnet-dump
+          $env:PATH = "$env:USERPROFILE\.dotnet\tools;$env:PATH"
+          $analysis = foreach ($dump in $dumps) {
+            "===== $($dump.Name): clrstack -all ====="
+            dotnet-dump analyze $dump.FullName -c "clrstack -all"
+            "===== $($dump.Name): threads ====="
+            dotnet-dump analyze $dump.FullName -c "threads"
+            "===== $($dump.Name): clrmodules ====="
+            dotnet-dump analyze $dump.FullName -c "clrmodules"
+          }
+          $analysis | Out-String -Width 4096 |
+            Set-Content -Path (Join-Path $dumpDir "dump-analysis.txt")
       - name: Upload Windows startup crash diagnostics
         if: always()
         uses: actions/upload-artifact@v4
