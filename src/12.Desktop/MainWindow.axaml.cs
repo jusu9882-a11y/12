@@ -917,6 +917,8 @@ public sealed partial class MainWindow : Window
                 _selectedAndroidDevice = null;
                 SelectedDeviceText.Text = "No device selected";
                 DeployButton.IsEnabled = false;
+                StartLogcatButton.IsEnabled = false;
+                _logcatCancellation?.Cancel();
                 DevicesStatusText.Text = "No devices attached. Connect a device and enable USB debugging.";
                 return;
             }
