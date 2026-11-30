@@ -56,6 +56,9 @@ public sealed class GitRepositoryService
                     tracking = branchLine[(trackingIndex + 2)..].TrimEnd(']');
                     branchLine = branchLine[..trackingIndex];
                 }
+                var upstreamIndex = branchLine.IndexOf("...", StringComparison.Ordinal);
+                if (upstreamIndex >= 0)
+                    branchLine = branchLine[..upstreamIndex];
                 branch = branchLine;
                 continue;
             }
