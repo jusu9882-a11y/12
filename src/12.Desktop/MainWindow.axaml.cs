@@ -83,10 +83,7 @@ public sealed partial class MainWindow : Window
             _languageServers.NotificationReceived += (language, notification) => Dispatcher.UIThread.Post(() =>
             {
                 if (notification?["method"]?.GetValue<string>() == "textDocument/publishDiagnostics")
-                {
-                    var count = notification["params"]?["diagnostics"]?.AsArray().Count ?? 0;
-                    StatusText.Text = $"{language} · {count} diagnostic(s)";
-                }
+                    RenderDiagnostics(language, notification["params"]);
             });
             _activeProject = new ProjectContext(projectRoot, configuration);
             _workspaceFiles = new WorkspaceFileService(projectRoot);
@@ -208,6 +205,65 @@ public sealed partial class MainWindow : Window
         EditorTitleText.Text = _activeDocument.Path + "  •  Modified";
         StatusText.Text = $"Unsaved changes · {_activeDocument.Path}";
         RenderEditorTabs();
+    }
+
+    private void RenderDiagnostics(string language, System.Text.Json.Nodes.JsonNode? parameters)
+    {
+        DiagnosticsItems.Children.Clear();
+        var diagnostics = parameters?["diagnostics"]?.AsArray();
+        var uriText = parameters?["uri"]?.GetValue<string>();
+        if (diagnostics is null || string.IsNullOrWhiteSpace(uriText) || !Uri.TryCreate(uriText, UriKind.Absolute, out var uri) || !uri.IsFile)
+        {
+            DiagnosticsStatusText.Text = "The language server sent an invalid diagnostics notification.";
+            return;
+        }
+        var count = diagnostics.Count;
+        DiagnosticsStatusText.Text = $"{language} · {count} diagnostic(s)";
+        var path = uri.LocalPath;
+        foreach (var diagnostic in diagnostics)
+        {
+            if (diagnostic is null) continue;
+            var message = diagnostic["message"]?.GetValue<string>() ?? "Diagnostic";
+            var severity = diagnostic["severity"]?.GetValue<int>() switch
+            {
+                1 => "Error", 2 => "Warning", 3 => "Information", 4 => "Hint", _ => "Diagnostic"
+            };
+            var line = diagnostic["range"]?["start"]?["line"]?.GetValue<int>() ?? 0;
+            var button = new Button
+            {
+                Content = $"{severity} · L{line + 1} · {message}",
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Background = Avalonia.Media.Brush.Parse("#202A39"),
+                Foreground = Avalonia.Media.Brush.Parse("#D7E0EF"),
+                Padding = new Avalonia.Thickness(7, 5),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch
+            };
+            button.Click += async (_, _) => await NavigateToDiagnosticAsync(path, line);
+            DiagnosticsItems.Children.Add(button);
+        }
+    }
+
+    private async Task NavigateToDiagnosticAsync(string path, int line)
+    {
+        if (_workspaceFiles is null) return;
+        try
+        {
+            var fullPath = Path.GetFullPath(path);
+            var root = Path.GetFullPath(_workspaceFiles.Root) + Path.DirectorySeparatorChar;
+            if (!fullPath.StartsWith(root, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) || !File.Exists(fullPath))
+            {
+                StatusText.Text = "Diagnostic source is outside the workspace or unavailable.";
+                return;
+            }
+            await OpenFileAsync(Path.GetRelativePath(_workspaceFiles.Root, fullPath));
+            var lines = (EditorText.Text ?? string.Empty).Split('\\n');
+            var offset = 0;
+            for (var i = 0; i < Math.Min(Math.Max(line, 0), lines.Length); i++) offset += lines[i].Length + 1;
+            EditorText.CaretIndex = Math.Clamp(offset, 0, (EditorText.Text ?? string.Empty).Length);
+            EditorText.Focus();
+            StatusText.Text = $"Diagnostic location · {Path.GetFileName(fullPath)}:{line + 1}";
+        }
+        catch (Exception ex) { StatusText.Text = $"Could not navigate to diagnostic · {ex.Message}"; }
     }
 
     private async void EditorText_KeyDown(object? sender, KeyEventArgs e)
