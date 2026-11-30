@@ -42,3 +42,13 @@ jobs:
         run: dotnet build 12.sln --configuration Release --no-restore -p:LegacyWindowsBuild=true
       - name: Test legacy target
         run: dotnet test 12.sln --configuration Release --no-build -p:LegacyWindowsBuild=true
+      - name: Restore Windows x64 runtime
+        run: dotnet restore src/12.Desktop/12.Desktop.csproj -p:LegacyWindowsBuild=true -r win-x64
+      - name: Publish self-contained Windows x64 application
+        run: dotnet publish src/12.Desktop/12.Desktop.csproj --configuration Release --no-restore -r win-x64 --self-contained true -p:LegacyWindowsBuild=true -o artifacts/windows-legacy-x64
+      - name: Upload legacy Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: 12-windows-legacy-x64
+          path: artifacts/windows-legacy-x64/
+          if-no-files-found: error
