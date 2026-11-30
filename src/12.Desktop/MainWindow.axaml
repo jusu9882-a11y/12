@@ -13,10 +13,26 @@
       </DockPanel>
     </Border>
     <Border Grid.Row="1" Grid.Column="0" Background="#151B26" BorderBrush="#2A3547" BorderThickness="0,0,1,0" Padding="10">
-      <DockPanel>
-        <TextBlock DockPanel.Dock="Top" Text="EXPLORER" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="4,4,0,12"/>
-        <StackPanel x:Name="ExplorerItems" Spacing="3"/>
-      </DockPanel>
+      <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto,*,Auto,Auto">
+        <TextBlock Grid.Row="0" Text="EXPLORER" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="4,4,0,12"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ExplorerItems" Spacing="3"/></ScrollViewer>
+        <Border Grid.Row="2" Height="1" Background="#2A3547" Margin="0,10"/>
+        <DockPanel Grid.Row="3" Margin="4,2,0,6">
+          <TextBlock Text="SOURCE CONTROL" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
+          <Button DockPanel.Dock="Right" Content="Refresh" Padding="8,3" Click="RefreshGit_Click"/>
+        </DockPanel>
+        <TextBlock Grid.Row="4" x:Name="GitBranchText" Text="No repository detected" Foreground="#D7E0EF" FontSize="11" TextWrapping="Wrap" Margin="4,2"/>
+        <TextBlock Grid.Row="5" x:Name="GitStatusText" Text="Open a Git project to view changes." Foreground="#9AAAC2" FontSize="10" TextWrapping="Wrap" Margin="4,2"/>
+        <StackPanel Grid.Row="6" Orientation="Horizontal" Spacing="5" Margin="0,5">
+          <Button Content="Diff" Click="ShowGitDiff_Click" Padding="9,4"/>
+          <Button Content="Stage selected" Click="StageGitFile_Click" Padding="9,4"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="7" VerticalScrollBarVisibility="Auto" Background="#101722" Margin="0,3">
+          <StackPanel x:Name="GitChangesItems" Spacing="2" Margin="3"/>
+        </ScrollViewer>
+        <TextBox Grid.Row="8" x:Name="GitCommitMessage" Watermark="Commit message..." Margin="0,5"/>
+        <Button Grid.Row="9" Content="Commit staged changes" Click="CommitGit_Click" HorizontalAlignment="Stretch" Margin="0,3"/>
+      </Grid>
     </Border>
     <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="Auto,Auto,Auto,*,220">
       <Border Background="#171E2A" Padding="14,9"><DockPanel><Button DockPanel.Dock="Right" Content="Format" Click="FormatDocument_Click" Padding="12,3"/><TextBlock x:Name="EditorTitleText" Text="Welcome to 12" Foreground="White" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel></Border>
