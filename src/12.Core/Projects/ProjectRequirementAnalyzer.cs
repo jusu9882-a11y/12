@@ -141,7 +141,7 @@ public static class ProjectRequirementAnalyzer
                 requestedEngineVersion is null ? "EngineAssociation is a custom identifier or is not declared; automatic version comparison is unavailable."
                     : installedEngineVersion is null ? $"Project requests Unreal Engine {requestedEngineVersion}, but the configured engine version could not be read."
                     : engineVersionMatches ? $"Configured Unreal Engine {installedEngineVersion} is compatible with association {requestedEngineVersion}."
-                    : $"Project requests Unreal Engine {requestedEngineVersion}, but configured engine is {installedEngineVersion}. Configure the matching engine.");
+                    : $"Project requests Unreal Engine {requestedEngineVersion}, but configured engine is {installedEngineVersion}. Configure the matching engine."));
             var enabledPlugins = new List<string>();
             var unnamedEnabledPlugins = 0;
             if (json.TryGetProperty("Plugins", out var plugins) && plugins.ValueKind == JsonValueKind.Array)
