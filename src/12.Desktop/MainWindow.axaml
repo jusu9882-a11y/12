@@ -8,7 +8,7 @@
           <TextBlock Text="No project open" VerticalAlignment="Center" Foreground="White" FontSize="13"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button Content="Open Project" Click="OpenProject_Click"/><Button Content="Build" IsEnabled="False"/><Button Content="Run" IsEnabled="False"/><Button Content="Stop" IsEnabled="False"/>
+          <Button Content="Open Project" Click="OpenProject_Click"/><Button x:Name="BuildButton" Content="Build" Click="Build_Click"/><Button Content="Run" IsEnabled="False"/><Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="Stop_Click"/>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -28,6 +28,8 @@
         <TextBlock Text="One workspace. Three native ecosystems." FontSize="25" FontWeight="SemiBold" Foreground="White" TextAlignment="Center" TextWrapping="Wrap"/>
         <TextBlock Text="12 orchestrates the tools you already use. Your Android, Unreal and Unity project files and build systems remain untouched." Foreground="#AAB8CC" FontSize="14" TextAlignment="Center" TextWrapping="Wrap"/>
         <Button Content="Open an existing project" HorizontalAlignment="Center" Padding="22,10" Click="OpenProject_Click"/>
+        <TextBlock Text="BUILD OUTPUT" Foreground="#8FA0BA" FontSize="11" FontWeight="Bold" Margin="0,12,0,0"/>
+        <TextBox x:Name="BuildOutputText" Height="170" Width="520" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#0D1118" Foreground="#C8D4E6" FontFamily="Cascadia Code,Consolas,monospace" FontSize="11"/>
       </StackPanel>
       <Border Grid.Row="2" Background="#171E2A" Padding="12"><TextBlock x:Name="StatusText" Text="Ready · No workspace loaded" Foreground="#9AAAC2" FontSize="11"/></Border>
     </Grid>
