@@ -128,7 +128,7 @@ public static class ProjectRequirementAnalyzer
             new("Unity package manifest", manifest, true, manifest ? "Packages/manifest.json found." : "Required Packages/manifest.json is missing."),
             new("Unity editor version", version is not null, false,
                 version is not null ? $"Project was created with Unity {version}. Confirm the configured Editor is compatible."
-                    : versionPath is null || !File.Exists(versionPath) ? "ProjectSettings/ProjectVersion.txt is missing; the project Editor version cannot be determined."
+                    : !File.Exists(versionPath) ? "ProjectSettings/ProjectVersion.txt is missing; the project Editor version cannot be determined."
                     : "ProjectVersion.txt does not contain a recognized m_EditorVersion value.")
         ];
     }
