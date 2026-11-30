@@ -101,6 +101,7 @@ public sealed partial class MainWindow : Window
         _lastBuildProfile = null;
         _buildHistory = [];
         BuildResultsButton.IsEnabled = false;
+        CleanButton.IsEnabled = false;
         DeployButton.IsEnabled = false;
         SelectedDeviceText.Text = "No device selected";
         try
@@ -127,6 +128,7 @@ public sealed partial class MainWindow : Window
                     RenderDiagnostics(language, notification["params"]);
             });
             _activeProject = new ProjectContext(projectRoot, configuration);
+            CleanButton.IsEnabled = CreateAdapter(configuration.Project.Target) is not null;
             try
             {
                 _buildHistory = await _buildHistoryService.LoadAsync(projectRoot);
@@ -1296,6 +1298,65 @@ public sealed partial class MainWindow : Window
                 !string.IsNullOrWhiteSpace(_lastBuildArtifactPath);
         });
         await window.ShowDialog(this);
+    }
+
+    private async void CleanProject_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null)
+        {
+            StatusText.Text = "Open a project before cleaning.";
+            return;
+        }
+
+        var target = _activeProject.Configuration.Project.Target;
+        var cleanDescription = target.ToLowerInvariant() switch
+        {
+            "android-native" => "Run the Gradle clean task for this project. Gradle-managed build outputs will be removed; source files and project configuration are preserved.",
+            "unreal" => "Run UnrealBuildTool's clean operation for the project's Editor target. Source files and project configuration are preserved.",
+            "unity" => "Remove only Unity-generated Library, Temp, Obj, and Logs directories. Assets, Packages, ProjectSettings, and Builds are preserved.",
+            _ => "The selected project target does not support cleaning."
+        };
+        var adapter = CreateAdapter(target);
+        if (adapter is null)
+        {
+            StatusText.Text = "Clean unavailable · unsupported project target.";
+            return;
+        }
+
+        var confirmation = new CleanConfirmationWindow(target, cleanDescription);
+        if (!await confirmation.ShowDialog<bool>(this)) return;
+
+        CleanButton.IsEnabled = false;
+        BuildButton.IsEnabled = false;
+        StatusText.Text = $"Cleaning {target} project...";
+        BuildOutputText.Text += $"{Environment.NewLine}[clean] Starting {target} clean...{Environment.NewLine}";
+        try
+        {
+            await adapter.CleanAsync(_activeProject, CancellationToken.None);
+            _buildHistory = await _buildHistoryService.LoadAsync(_activeProject.ProjectRoot);
+            var latest = _buildHistory.FirstOrDefault();
+            _buildArtifacts = latest?.Artifacts ?? [];
+            _lastBuildResult = latest?.Result;
+            _lastBuildProfile = latest?.Profile;
+            _lastBuildArtifactPath = latest?.Artifacts.FirstOrDefault(item => item.Kind == BuildArtifactKind.AndroidApk)?.FullPath;
+            BuildResultsButton.IsEnabled = _buildHistory.Count > 0;
+            DeployButton.IsEnabled = _selectedAndroidDevice is { State: "device" } &&
+                !string.IsNullOrWhiteSpace(_lastBuildArtifactPath);
+            StatusText.Text = $"{target} clean completed.";
+            BuildOutputText.Text += $"[clean] {target} clean completed successfully.{Environment.NewLine}";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = $"{target} clean failed · {ex.Message}";
+            BuildOutputText.Text += $"[clean] ERROR: {ex.Message}{Environment.NewLine}";
+        }
+        finally
+        {
+            CleanButton.IsEnabled = _activeProject is not null;
+            BuildButton.IsEnabled = _activeProject is not null &&
+                !string.IsNullOrWhiteSpace(_activeProject.Configuration.Project.Target) &&
+                _activeProject.Configuration.BuildProfiles.Count > 0;
+        }
     }
 
     private void PopulateBuildProfiles()

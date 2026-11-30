@@ -37,7 +37,34 @@ public sealed class UnityAdapter(ProcessRunner runner) : IProjectAdapter
 
     public Task<DeployResult> DeployAsync(DeployRequest request, CancellationToken cancellationToken) => Task.FromResult(new DeployResult(false, request.DeviceId, "Unity deployment is platform-specific and is not yet available through this adapter."));
     public Task<IReadOnlyList<DeviceInfo>> GetDevicesAsync(CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<DeviceInfo>>([]);
-    public Task CleanAsync(ProjectContext context, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task CleanAsync(ProjectContext context, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var root = Path.GetFullPath(context.ProjectRoot);
+        if (!Directory.Exists(root)) throw new DirectoryNotFoundException(root);
+        var rootInfo = new DirectoryInfo(root);
+        if (rootInfo.LinkTarget is not null || rootInfo.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            throw new UnauthorizedAccessException("Unity clean refuses a symbolic-link project root.");
+        if (!Directory.Exists(Path.Combine(root, "Assets")) ||
+            !Directory.Exists(Path.Combine(root, "ProjectSettings")) ||
+            !File.Exists(Path.Combine(root, "Packages", "manifest.json")))
+            throw new InvalidOperationException("Unity clean requires a valid project (Assets, ProjectSettings, and Packages/manifest.json).");
+
+        foreach (var name in new[] { "Library", "Temp", "Obj", "Logs" })
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var path = Path.GetFullPath(Path.Combine(root, name));
+            if (!string.Equals(Path.GetDirectoryName(path), root,
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                throw new InvalidOperationException($"Refusing to clean an unexpected path: {path}");
+            if (!Directory.Exists(path)) continue;
+            var directory = new DirectoryInfo(path);
+            if (directory.LinkTarget is not null || directory.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                throw new UnauthorizedAccessException($"Unity clean refuses symbolic-link output directories: {path}");
+            Directory.Delete(path, recursive: true);
+        }
+        return Task.CompletedTask;
+    }
 
     private static void InstallBuildScript(string projectRoot)
     {

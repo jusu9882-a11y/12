@@ -8,7 +8,7 @@
           <TextBlock x:Name="WorkspaceNameText" Text="No project open" VerticalAlignment="Center" Foreground="White" FontSize="13"/>
         </StackPanel>
         <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-          <Button Content="Open Project" Click="OpenProject_Click"/><Button x:Name="SaveButton" Content="Save File" Click="SaveFile_Click" IsEnabled="False"/><ComboBox x:Name="BuildProfileSelector" Width="118" PlaceholderText="Profile" IsEnabled="False"/><Button x:Name="BuildProfilesButton" Content="Profiles" Click="ManageBuildProfiles_Click" IsEnabled="False"/><Button x:Name="BuildButton" Content="Build" Click="Build_Click" IsEnabled="False"/><Button x:Name="BuildResultsButton" Content="Results" Click="ShowBuildResults_Click" IsEnabled="False"/><Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="Stop_Click"/>
+          <Button Content="Open Project" Click="OpenProject_Click"/><Button x:Name="SaveButton" Content="Save File" Click="SaveFile_Click" IsEnabled="False"/><ComboBox x:Name="BuildProfileSelector" Width="118" PlaceholderText="Profile" IsEnabled="False"/><Button x:Name="BuildProfilesButton" Content="Profiles" Click="ManageBuildProfiles_Click" IsEnabled="False"/><Button x:Name="BuildButton" Content="Build" Click="Build_Click" IsEnabled="False"/><Button x:Name="CleanButton" Content="Clean" Click="CleanProject_Click" IsEnabled="False"/><Button x:Name="BuildResultsButton" Content="Results" Click="ShowBuildResults_Click" IsEnabled="False"/><Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="Stop_Click"/>
         </StackPanel>
       </DockPanel>
     </Border>
