@@ -205,4 +205,42 @@ public sealed class ProjectRequirementAnalyzerTests
         }
     }
 
+
+    [Fact]
+    public void ComparesUnityProjectVersionWithConfiguredEditorInstallation()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-unity-editor-match-" + Guid.NewGuid().ToString("N"));
+        var editorDirectory = Path.Combine(root, "Unity", "Hub", "Editor", "2022.3.21f1", "Editor");
+        Directory.CreateDirectory(Path.Combine(root, "Project", "ProjectSettings"));
+        Directory.CreateDirectory(editorDirectory);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "Project", "ProjectSettings", "ProjectVersion.txt"),
+                "m_EditorVersion: 2022.3.21f1");
+            var editor = Path.Combine(editorDirectory, OperatingSystem.IsWindows() ? "Unity.exe" : "Unity");
+            File.WriteAllText(editor, "");
+
+            var checks = ProjectRequirementAnalyzer.Analyze(
+                Path.Combine(root, "Project"), "unity",
+                new ToolchainConfiguration { Unity = new UnityToolchain { EditorPath = editor } });
+            var version = checks.Single(check => check.Name == "Unity editor version");
+            Assert.True(version.Available);
+            Assert.Contains("matches", version.Detail);
+
+            File.WriteAllText(Path.Combine(root, "Project", "ProjectSettings", "ProjectVersion.txt"),
+                "m_EditorVersion: 2021.3.45f1");
+            checks = ProjectRequirementAnalyzer.Analyze(
+                Path.Combine(root, "Project"), "unity",
+                new ToolchainConfiguration { Unity = new UnityToolchain { EditorPath = editor } });
+            version = checks.Single(check => check.Name == "Unity editor version");
+            Assert.False(version.Available);
+            Assert.Contains("2021.3.45f1", version.Detail);
+            Assert.Contains("2022.3.21f1", version.Detail);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
