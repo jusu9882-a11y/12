@@ -229,7 +229,7 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void CloseDocument(EditorDocument document)
+    private async void CloseDocument(EditorDocument document)
     {
         if (document.IsDirty)
         {
@@ -237,7 +237,10 @@ public sealed partial class MainWindow : Window
             return;
         }
         if (_workspaceFiles is not null && _languageServers is not null)
-            _ = _languageServers.CloseDocumentAsync(Path.Combine(_workspaceFiles.Root, document.Path));
+        {
+            try { await _languageServers.CloseDocumentAsync(Path.Combine(_workspaceFiles.Root, document.Path)); }
+            catch (Exception ex) { StatusText.Text = $"Language server close failed · {ex.Message}"; }
+        }
         _documents.Remove(document.Path);
         if (ReferenceEquals(document, _activeDocument))
         {
