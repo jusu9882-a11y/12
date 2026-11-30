@@ -196,9 +196,9 @@ public sealed class GitRepositoryService
         var result = await RunAsync(["log", $"-n{limit}", "--date=iso-strict", "--format=%H%x1f%an%x1f%aI%x1f%s"], cancellationToken);
         EnsureSuccess(result, "Could not read Git history");
         var entries = new List<GitCommitEntry>();
-        foreach (var line in result.StandardOutput.Split('\\n', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var line in result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
         {
-            var fields = line.TrimEnd('\\r').Split('\\x1f', 4);
+            var fields = line.TrimEnd('\r').Split('\x1f', 4);
             if (fields.Length != 4 || !DateTimeOffset.TryParse(fields[2], out var date)) continue;
             entries.Add(new GitCommitEntry(fields[0], fields[1], date, fields[3]));
         }
