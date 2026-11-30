@@ -330,4 +330,34 @@ public sealed class ProjectRequirementAnalyzerTests
         }
     }
 
+
+    [Fact]
+    public void LeavesDynamicAndroidSdkValuesUnverifiedInsteadOfGuessing()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-gradle-dynamic-values-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "app"));
+        Directory.CreateDirectory(Path.Combine(root, "gradle"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "app", "build.gradle.kts"),
+                "android { compileSdk = libs.versions.compileSdk.get(); defaultConfig { minSdk = providers.gradleProperty(\\"minSdk\\").get().toInt(); targetSdk = libs.versions.targetSdk.get().toInt() } }");
+            File.WriteAllText(Path.Combine(root, "gradle", "libs.versions.toml"),
+                "[versions]\\ncompileSdk = \\"35.+\\"\\ntargetSdk = \\"34.0\\"\\n");
+
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
+            var compile = checks.Single(check => check.Name == "Android compile SDK");
+            var levels = checks.Single(check => check.Name == "Android SDK levels");
+
+            Assert.True(compile.Available);
+            Assert.False(compile.Required);
+            Assert.Contains("not detected", compile.Detail);
+            Assert.True(levels.Available);
+            Assert.Contains("not detected", levels.Detail);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
 }
