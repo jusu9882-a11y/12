@@ -51,6 +51,8 @@ public sealed partial class MainWindow : Window
     InitializeComponent();
     EditorText.TextChanged += EditorText_TextChanged;
     EditorText.KeyDown += EditorText_KeyDown;
+    FindText.KeyDown += FindText_KeyDown;
+    ReplaceText.KeyDown += ReplaceText_KeyDown;
     EditorText.Options.HighlightCurrentLine = true;
     EditorText.Options.EnableTextDragDrop = true;
     _textMateInstallation = EditorText.InstallTextMate(_registryOptions);
@@ -284,8 +286,34 @@ public sealed partial class MainWindow : Window
 
     private async void EditorText_KeyDown(object? sender, KeyEventArgs e)
     {
+        var control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (control && e.Key == Key.S)
+        {
+            e.Handled = true;
+            SaveFile_Click(sender, new RoutedEventArgs());
+            return;
+        }
+        if (control && e.Key == Key.F)
+        {
+            e.Handled = true;
+            FindText.Focus();
+            return;
+        }
+        if (control && e.Key == Key.H)
+        {
+            e.Handled = true;
+            FindText.Focus();
+            ReplaceText.Focus();
+            return;
+        }
+        if (e.Key == Key.Escape && _completionWindow is not null)
+        {
+            e.Handled = true;
+            _completionWindow.Close();
+            return;
+        }
         if (_activeDocument is null || _languageServers is null || _workspaceFiles is null) return;
-        if (e.Key == Key.Space && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+        if (e.Key == Key.Space && control)
         {
             e.Handled = true;
             await RequestCompletionsAsync();
@@ -300,6 +328,20 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             await ShowHoverAsync();
         }
+    }
+
+    private void FindText_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        FindNext_Click(sender, new RoutedEventArgs());
+    }
+
+    private async void ReplaceText_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        await ReplaceAllAsync();
     }
 
     private (int Line, int Character) GetEditorPosition()
@@ -569,6 +611,9 @@ public sealed partial class MainWindow : Window
     }
 
     private async void ReplaceAll_Click(object? sender, RoutedEventArgs e)
+        => await ReplaceAllAsync();
+
+    private async Task ReplaceAllAsync()
     {
         var query = FindText.Text ?? string.Empty;
         if (query.Length == 0 || _activeDocument is null)
