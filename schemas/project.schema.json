@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://12-ide.dev/schemas/project.schema.json",
+  "title": "12 Project Configuration",
+  "type": "object",
+  "required": ["version", "project", "toolchains", "buildProfiles", "deployment"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "project": {
+      "type": "object",
+      "required": ["name", "target", "root"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "target": { "enum": ["android-native", "unreal", "unity"] },
+        "root": { "type": "string", "default": "." },
+        "description": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "toolchains": {
+      "type": "object",
+      "properties": {
+        "android": { "$ref": "#/$defs/android" },
+        "unreal": { "$ref": "#/$defs/unreal" },
+        "unity": { "$ref": "#/$defs/unity" }
+      },
+      "additionalProperties": false
+    },
+    "buildProfiles": { "type": "object", "additionalProperties": { "$ref": "#/$defs/buildProfile" } },
+    "deployment": {
+      "type": "object",
+      "properties": { "defaultDevice": { "type": "string" }, "autoDeploy": { "type": "boolean" } },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "android": { "type": "object", "properties": { "sdkPath": { "type": "string" }, "ndkPath": { "type": "string" }, "javaHome": { "type": "string" }, "gradlePath": { "type": "string" }, "adbPath": { "type": "string" } }, "additionalProperties": false },
+    "unreal": { "type": "object", "properties": { "enginePath": { "type": "string" }, "unrealBuildToolPath": { "type": "string" }, "runUATPath": { "type": "string" } }, "additionalProperties": false },
+    "unity": { "type": "object", "properties": { "editorPath": { "type": "string" } }, "additionalProperties": false },
+    "buildProfile": { "type": "object", "properties": { "configuration": { "type": "string" }, "platform": { "type": "string" }, "arguments": { "type": "array", "items": { "type": "string" } } }, "additionalProperties": false }
+  },
+  "additionalProperties": false
+}
