@@ -26,8 +26,24 @@ public sealed class ProcessRunner
         ArgumentNullException.ThrowIfNull(spec);
         if (string.IsNullOrWhiteSpace(spec.Executable)) throw new ArgumentException("Executable is required.", nameof(spec));
         if (!Directory.Exists(spec.WorkingDirectory)) throw new DirectoryNotFoundException(spec.WorkingDirectory);
-        var start = new ProcessStartInfo { FileName = spec.Executable, WorkingDirectory = Path.GetFullPath(spec.WorkingDirectory), UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        foreach (var argument in spec.Arguments) start.ArgumentList.Add(argument);
+        var executableExtension = Path.GetExtension(spec.Executable);
+        var isWindowsScript = OperatingSystem.IsWindows() && (executableExtension.Equals(".bat", StringComparison.OrdinalIgnoreCase) || executableExtension.Equals(".cmd", StringComparison.OrdinalIgnoreCase));
+        var start = new ProcessStartInfo { FileName = isWindowsScript ? (Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe") : spec.Executable, WorkingDirectory = Path.GetFullPath(spec.WorkingDirectory), UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        if (isWindowsScript)
+        {
+            var values = new[] { Path.GetFullPath(spec.Executable) }.Concat(spec.Arguments).ToArray();
+            if (values.Any(value => value.IndexOfAny(['%', '!', '"', '\\r', '\\n']) >= 0))
+                throw new ArgumentException("Batch-file arguments containing %, !, quotes, or newlines are rejected for command-shell safety.", nameof(spec));
+            var command = "\\\"" + string.Join(" ", values.Select(value => "\\\"" + value + "\\\"")) + "\\\"";
+            start.ArgumentList.Add("/d");
+            start.ArgumentList.Add("/s");
+            start.ArgumentList.Add("/c");
+            start.ArgumentList.Add(command);
+        }
+        else
+        {
+            foreach (var argument in spec.Arguments) start.ArgumentList.Add(argument);
+        }
         if (spec.Environment is not null) foreach (var pair in spec.Environment) start.Environment[pair.Key] = pair.Value;
         using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         var clock = Stopwatch.StartNew();
