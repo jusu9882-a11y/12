@@ -132,6 +132,35 @@ public sealed class ProjectRequirementAnalyzerTests
     }
 
     [Fact]
+    [Fact]
+    public void ResolvesAndroidSdkLevelsFromGradleVersionCatalog()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-gradle-catalog-" + Guid.NewGuid().ToString("N"));
+        var app = Path.Combine(root, "app");
+        var catalog = Path.Combine(root, "gradle");
+        var sdk = Path.Combine(root, "sdk");
+        Directory.CreateDirectory(app);
+        Directory.CreateDirectory(catalog);
+        Directory.CreateDirectory(Path.Combine(sdk, "platforms", "android-35"));
+        try
+        {
+            File.WriteAllText(Path.Combine(app, "build.gradle.kts"),
+                "android { compileSdk = libs.versions.compileSdk.get(); defaultConfig { minSdk = libs.versions.minSdk.get(); targetSdk = libs.versions.targetSdk.get() } }");
+            File.WriteAllText(Path.Combine(catalog, "libs.versions.toml"),
+                "[versions]\ncompileSdk = \"35\"\nminSdk = \"24\"\ntargetSdk = \"34\"\n");
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native",
+                new ToolchainConfiguration { Android = new AndroidToolchain { SdkPath = sdk } });
+
+            Assert.True(checks.Single(check => check.Name == "Android compile SDK").Available);
+            var levels = checks.Single(check => check.Name == "Android SDK levels");
+            Assert.True(levels.Available);
+            Assert.Contains("minSdk 24", levels.Detail);
+            Assert.Contains("targetSdk 34", levels.Detail);
+            Assert.Contains("compileSdk 35", levels.Detail);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     public void DetectsAndroidMinAndTargetSdkLevelsAndReportsConflicts()
     {
         var root = Path.Combine(Path.GetTempPath(), "12-android-sdk-levels-" + Guid.NewGuid().ToString("N"));
