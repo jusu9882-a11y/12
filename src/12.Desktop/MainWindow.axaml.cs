@@ -18,6 +18,7 @@ using _12.Core.Processes;
 using _12.Core.Projects;
 using _12.Core.Workspace;
 using _12.Core.Git;
+using _12.Core.Build;
 using _12.Adapters.Android;
 using _12.Adapters.Unreal;
 using _12.Adapters.Unity;
@@ -53,6 +54,9 @@ public sealed partial class MainWindow : Window
     private Task? _logcatTask;
     private DeviceInfo? _selectedAndroidDevice;
     private string? _lastBuildArtifactPath;
+    private IReadOnlyList<BuildArtifact> _buildArtifacts = [];
+    private BuildResult? _lastBuildResult;
+    private string? _lastBuildProfile;
 
     public MainWindow()
 {
@@ -90,6 +94,10 @@ public sealed partial class MainWindow : Window
         await StopLogcatAsync();
         _selectedAndroidDevice = null;
         _lastBuildArtifactPath = null;
+        _buildArtifacts = [];
+        _lastBuildResult = null;
+        _lastBuildProfile = null;
+        BuildResultsButton.IsEnabled = false;
         DeployButton.IsEnabled = false;
         SelectedDeviceText.Text = "No device selected";
         try
@@ -1213,6 +1221,10 @@ public sealed partial class MainWindow : Window
             if (!validation.IsValid) { StatusText.Text = "Build blocked · toolchain validation failed"; return; }
             var progress = new Progress<BuildOutput>(item => BuildOutputText.Text += $"[{item.Stream}] {item.Text}\n");
             var result = await adapter.BuildAsync(new BuildRequest(_activeProject, profileName), progress, _buildCancellation.Token);
+            _lastBuildResult = result;
+            _lastBuildProfile = profileName;
+            _buildArtifacts = BuildArtifactService.Discover(_activeProject, result);
+            BuildResultsButton.IsEnabled = true;
             _lastBuildArtifactPath = result.Succeeded && !string.IsNullOrWhiteSpace(result.ArtifactPath) &&
                 Path.GetExtension(result.ArtifactPath).Equals(".apk", StringComparison.OrdinalIgnoreCase)
                 ? result.ArtifactPath : null;
@@ -1225,6 +1237,18 @@ public sealed partial class MainWindow : Window
         catch (OperationCanceledException) { StatusText.Text = "Build cancelled."; BuildOutputText.Text += "\nBuild cancelled.\n"; }
         catch (Exception ex) { StatusText.Text = $"Build error · {ex.Message}"; BuildOutputText.Text += $"\n{ex}\n"; }
         finally { BuildButton.IsEnabled = true; StopButton.IsEnabled = false; }
+    }
+
+    private async void ShowBuildResults_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null || _lastBuildResult is null)
+        {
+            StatusText.Text = "Run a build before opening build results.";
+            return;
+        }
+
+        var window = new BuildResultsWindow(_buildArtifacts, _lastBuildResult, _lastBuildProfile ?? "Unknown");
+        await window.ShowDialog(this);
     }
 
     private void PopulateBuildProfiles()
