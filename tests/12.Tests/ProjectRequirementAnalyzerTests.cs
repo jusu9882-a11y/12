@@ -86,4 +86,48 @@ public sealed class ProjectRequirementAnalyzerTests
             Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public void DetectsMissingAndInstalledAndroidBuildToolsVersion()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-android-build-tools-" + Guid.NewGuid().ToString("N"));
+        var sdk = Path.Combine(root, "sdk");
+        Directory.CreateDirectory(Path.Combine(root, "app"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "app", "build.gradle"), "android { buildToolsVersion '35.0.0' }");
+            var toolchains = new ToolchainConfiguration { Android = new AndroidToolchain { SdkPath = sdk } };
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", toolchains);
+            var buildTools = checks.Single(check => check.Name == "Android build tools");
+            Assert.False(buildTools.Available);
+            Assert.True(buildTools.Required);
+
+            Directory.CreateDirectory(Path.Combine(sdk, "build-tools", "35.0.0"));
+            checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", toolchains);
+            Assert.True(checks.Single(check => check.Name == "Android build tools").Available);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FindsGradleScriptsInModulesButSkipsGeneratedDirectories()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "12-gradle-scan-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "app"));
+            Directory.CreateDirectory(Path.Combine(root, "build"));
+            File.WriteAllText(Path.Combine(root, "app", "build.gradle.kts"), "plugins { id(\\"com.android.application\\") }");
+            File.WriteAllText(Path.Combine(root, "build", "generated.gradle"), "generated");
+            var checks = ProjectRequirementAnalyzer.Analyze(root, "android-native", new ToolchainConfiguration());
+            Assert.True(checks.Single(check => check.Name == "Gradle build scripts").Available);
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
 }
