@@ -972,16 +972,23 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        var checks = ToolchainDetector.Detect(_activeProject.Configuration, _activeProject.Configuration.Project.Target);
-        ToolchainStatusText.Text = string.Join(Environment.NewLine, checks.Select(check =>
+        var target = _activeProject.Configuration.Project.Target;
+        var checks = ToolchainDetector.Detect(_activeProject.Configuration, target);
+        var requirements = ProjectRequirementAnalyzer.Analyze(_activeProject.ProjectRoot, target, _activeProject.Configuration.Toolchains);
+        var toolchainLines = checks.Select(check =>
             $"{(check.Available ? "FOUND" : check.Required ? "REQUIRED · MISSING" : "OPTIONAL · MISSING")}  {check.Name}" +
             (string.IsNullOrWhiteSpace(check.ResolvedPath) ? "" : $" · {check.ResolvedPath}") +
-            $"{Environment.NewLine}    {check.Detail}"));
-        var available = checks.Count(check => check.Available);
-        var requiredMissing = checks.Count(check => check.Required && !check.Available);
+            $"{Environment.NewLine}    {check.Detail}");
+        var requirementLines = requirements.Select(check =>
+            $"{(check.Available ? "OK" : check.Required ? "REQUIRED · MISSING" : "WARNING")}  {check.Name}" +
+            $"{Environment.NewLine}    {check.Detail}");
+        ToolchainStatusText.Text = string.Join(Environment.NewLine, toolchainLines.Concat(requirementLines));
+        var allChecks = checks.Count + requirements.Count;
+        var available = checks.Count(check => check.Available) + requirements.Count(check => check.Available);
+        var requiredMissing = checks.Count(check => check.Required && !check.Available) + requirements.Count(check => check.Required && !check.Available);
         StatusText.Text = requiredMissing == 0
-            ? $"Toolchain detection completed · {available}/{checks.Count} found; no required tools missing"
-            : $"Toolchain diagnostics · {requiredMissing} required component(s) missing";
+            ? $"Diagnostics completed · {available}/{allChecks} checks satisfied; no required components missing"
+            : $"Project diagnostics · {requiredMissing} required component(s) missing";
     }
 
     private async void OpenProjectSettings_Click(object? sender, RoutedEventArgs e)
