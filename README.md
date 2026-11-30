@@ -1,6 +1,6 @@
 # 12 — Cross-Platform Native IDE
 
-12 is a cross-platform desktop IDE for orchestrating existing Android, Unreal Engine, and Unity toolchains. It is built with C#/.NET 8, Avalonia UI, and AvaloniaEdit. The native engines, project formats, compilers, SDKs, and build systems remain independent.
+12 is a cross-platform desktop IDE for orchestrating existing Android, Unreal Engine, and Unity toolchains. It is built with C#/.NET 10, Avalonia UI, and AvaloniaEdit. The native engines, project formats, compilers, SDKs, and build systems remain independent.
 
 ## Current implementation
 
