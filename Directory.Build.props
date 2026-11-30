@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework Condition="'$(LegacyWindowsBuild)' == 'true'">net6.0</TargetFramework>
     <TargetFramework Condition="'$(LegacyWindowsBuild)' != 'true'">net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
