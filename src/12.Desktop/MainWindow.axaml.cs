@@ -1644,6 +1644,18 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OpenChatAssistant_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_activeProject is null)
+        {
+            StatusText.Text = "Open a workspace before using the ChatGPT assistant.";
+            return;
+        }
+
+        var assistant = new ChatAssistantWindow(_activeProject.ProjectRoot, _activeDocument?.Path);
+        await assistant.ShowDialog(this);
+    }
+
     private void Stop_Click(object? sender, RoutedEventArgs e) => _buildCancellation?.Cancel();
 
     private static IProjectAdapter? CreateAdapter(string target)
