@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace _12.Core.Projects;
@@ -29,8 +30,10 @@ public static class ProjectRequirementAnalyzer
         var wrapperProperties = Path.Combine(root, "gradle", "wrapper", "gradle-wrapper.properties");
         var wrapperJar = Path.Combine(root, "gradle", "wrapper", "gradle-wrapper.jar");
         var gradleFiles = Directory.EnumerateFiles(root, "*.gradle*", SearchOption.AllDirectories)
-            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}build{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase)
-                && !path.Contains($"{Path.DirectorySeparatorChar}.gradle{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Where(path => !path.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+                .Any(segment => segment.Equals("build", StringComparison.OrdinalIgnoreCase)
+                    || segment.Equals(".gradle", StringComparison.OrdinalIgnoreCase)
+                    || segment.Equals(".git", StringComparison.OrdinalIgnoreCase)))
             .Take(200).ToArray();
         var scriptExists = gradleFiles.Length > 0 || File.Exists(wrapper);
         var compileSdk = FindIntegerSetting(gradleFiles, @"compileSdk(?:Version)?\s*(?:=\s*)?(?:\(?\s*)?(\d{2,3})");
@@ -47,7 +50,7 @@ public static class ProjectRequirementAnalyzer
             new("Gradle Wrapper metadata", File.Exists(wrapperProperties), true, File.Exists(wrapperProperties) ? "Wrapper distribution configuration found." : "Missing gradle/wrapper/gradle-wrapper.properties."),
             new("Gradle Wrapper JAR", File.Exists(wrapperJar), true, File.Exists(wrapperJar) ? "Wrapper JAR found." : "Missing gradle/wrapper/gradle-wrapper.jar."),
             new("Android compile SDK", compileSdk is null || platformAvailable, compileSdk is not null,
-                compileSdk is null ? "compileSdk was not detected automatically; verify it in the Android Gradle plugin configuration."
+                compileSdk is null ? "compileSdk was not detected as a literal integer; verify values supplied through variables or version catalogs."
                     : platformAvailable ? $"Android SDK platform android-{compileSdk.Value} is installed."
                     : $"Project requests android-{compileSdk.Value}; install that SDK platform or correct the configured SDK path.")
         ];
@@ -55,26 +58,78 @@ public static class ProjectRequirementAnalyzer
 
     private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnreal(string root)
     {
-        var project = Directory.EnumerateFiles(root, "*.uproject", SearchOption.TopDirectoryOnly).FirstOrDefault();
+        var descriptor = Directory.EnumerateFiles(root, "*.uproject", SearchOption.TopDirectoryOnly).FirstOrDefault();
         var hasContent = Directory.Exists(Path.Combine(root, "Content"));
         var hasSource = Directory.Exists(Path.Combine(root, "Source"));
-        return
-        [
-            new("Unreal project descriptor", project is not null, true, project is null ? "No .uproject descriptor exists in the project root." : $"Project descriptor found: {Path.GetFileName(project)}."),
-            new("Unreal project content/source", hasContent || hasSource, false, hasContent || hasSource ? "Content or Source directory found." : "Neither Content nor Source exists at the root; verify this is a valid project layout.")
-        ];
+        var checks = new List<ProjectRequirementCheck>
+        {
+            new("Unreal project descriptor", descriptor is not null, true,
+                descriptor is null ? "No .uproject descriptor exists in the project root." : $"Project descriptor found: {Path.GetFileName(descriptor)}."),
+            new("Unreal project content/source", hasContent || hasSource, false,
+                hasContent || hasSource ? "Content or Source directory found." : "Neither Content nor Source exists at the root; verify this is a valid project layout.")
+        };
+        if (descriptor is null) return checks;
+
+        try
+        {
+            using var document = JsonDocument.Parse(File.ReadAllText(descriptor));
+            var json = document.RootElement;
+            if (json.ValueKind != JsonValueKind.Object)
+                throw new JsonException("The project descriptor root must be a JSON object.");
+            var association = json.TryGetProperty("EngineAssociation", out var engine) && engine.ValueKind == JsonValueKind.String
+                ? engine.GetString() : null;
+            checks.Add(new("Unreal engine association", true, false,
+                string.IsNullOrWhiteSpace(association) ? "No EngineAssociation is declared in the .uproject descriptor."
+                    : $"Project declares EngineAssociation '{association}'. Confirm the installed engine matches this association."));
+            var enabledPlugins = 0;
+            if (json.TryGetProperty("Plugins", out var plugins) && plugins.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var plugin in plugins.EnumerateArray())
+                {
+                    if (plugin.ValueKind == JsonValueKind.Object
+                        && plugin.TryGetProperty("Enabled", out var enabled)
+                        && enabled.ValueKind == JsonValueKind.True) enabledPlugins++;
+                }
+            }
+            checks.Add(new("Unreal plugin declarations", true, false,
+                enabledPlugins == 0 ? "No explicitly enabled project plugins were found."
+                    : $"{enabledPlugins} enabled project plugin(s) declared. Plugin availability is engine-dependent and must be verified by the build."));
+        }
+        catch (JsonException ex)
+        {
+            checks.Add(new("Unreal project descriptor JSON", false, true, $"The .uproject file is not valid JSON: {ex.Message}"));
+        }
+        catch (IOException ex)
+        {
+            checks.Add(new("Unreal project descriptor JSON", false, true, $"Could not read the .uproject file: {ex.Message}"));
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            checks.Add(new("Unreal project descriptor JSON", false, true, $"Could not read the .uproject file: {ex.Message}"));
+        }
+        return checks;
     }
 
     private static IReadOnlyList<ProjectRequirementCheck> AnalyzeUnity(string root)
     {
         var assets = Directory.Exists(Path.Combine(root, "Assets"));
-        var settings = Directory.Exists(Path.Combine(root, "ProjectSettings"));
+        var settingsPath = Path.Combine(root, "ProjectSettings");
+        var settings = Directory.Exists(settingsPath);
         var manifest = File.Exists(Path.Combine(root, "Packages", "manifest.json"));
+        var versionPath = Path.Combine(settingsPath, "ProjectVersion.txt");
+        var versionText = File.Exists(versionPath) ? File.ReadAllText(versionPath) : null;
+        var versionMatch = versionText is null ? null : Regex.Match(versionText,
+            @"(?m)^m_EditorVersion:\s*(\d+\.\d+\.\d+[a-zA-Z0-9.-]*)\s*$");
+        var version = versionMatch is { Success: true } ? versionMatch.Groups[1].Value : null;
         return
         [
             new("Unity Assets directory", assets, true, assets ? "Assets directory found." : "Required Assets directory is missing."),
             new("Unity ProjectSettings directory", settings, true, settings ? "ProjectSettings directory found." : "Required ProjectSettings directory is missing."),
-            new("Unity package manifest", manifest, true, manifest ? "Packages/manifest.json found." : "Required Packages/manifest.json is missing.")
+            new("Unity package manifest", manifest, true, manifest ? "Packages/manifest.json found." : "Required Packages/manifest.json is missing."),
+            new("Unity editor version", version is not null, false,
+                version is not null ? $"Project was created with Unity {version}. Confirm the configured Editor is compatible."
+                    : versionPath is null || !File.Exists(versionPath) ? "ProjectSettings/ProjectVersion.txt is missing; the project Editor version cannot be determined."
+                    : "ProjectVersion.txt does not contain a recognized m_EditorVersion value.")
         ];
     }
 
