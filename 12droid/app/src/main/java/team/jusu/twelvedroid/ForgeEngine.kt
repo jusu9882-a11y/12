@@ -16,7 +16,8 @@ data class ForgePackage(
     val version: String,
     val description: String,
     val downloadUrl: String,
-    val sha256: String
+    val sha256: String,
+    val executablePaths: List<String> = emptyList()
 )
 
 data class ForgeInstalledPackage(
@@ -67,7 +68,11 @@ class ForgeEngine(context: Context) {
                 require(URL(resolved).protocol.equals("https", true)) { "Package downloads must use HTTPS." }
                 val checksum = item.getString("sha256").lowercase(Locale.ROOT)
                 require(SHA256.matches(checksum)) { "Invalid SHA-256 for $name." }
-                ForgePackage(name, version, item.optString("description"), resolved, checksum)
+                val executables = item.optJSONArray("executables")
+                    ?.let { paths -> (0 until paths.length()).map { paths.getString(it) } }
+                    ?: emptyList()
+                executables.forEach { validateRelativePath(it) }
+                ForgePackage(name, version, item.optString("description"), resolved, checksum, executables)
             }.also { list ->
                 require(list.map { it.name }.distinct().size == list.size) { "Repository contains duplicate package names." }
             }
@@ -103,8 +108,21 @@ class ForgeEngine(context: Context) {
             }
             extracted.mkdirs()
             extractSafely(archive, extracted)
+            pkg.executablePaths.forEach { relative ->
+                validateRelativePath(relative)
+                val executable = File(extracted, relative)
+                check(executable.canonicalPath.startsWith(extracted.canonicalPath + File.separator) &&
+                    executable.isFile) { "Declared executable is missing or outside the package: $relative" }
+                check(executable.setExecutable(true, false)) {
+                    "Could not mark package executable: $relative"
+                }
+            }
             File(extracted, ".12forge-package.json").writeText(
-                JSONObject().put("name", pkg.name).put("version", pkg.version).toString()
+                JSONObject()
+                    .put("name", pkg.name)
+                    .put("version", pkg.version)
+                    .put("executables", org.json.JSONArray(pkg.executablePaths))
+                    .toString()
             )
             if (target.exists()) {
                 check(target.renameTo(backup)) { "Could not move the previous installation safely." }
@@ -119,6 +137,31 @@ class ForgeEngine(context: Context) {
             archive.delete()
             extracted.deleteRecursively()
             if (backup.exists() && !target.exists()) backup.renameTo(target)
+        }
+    }
+
+    fun executableSearchPath(): String {
+        val paths = linkedSetOf<String>()
+        installedPackages().forEach { installed ->
+            val metadata = JSONObject(File(installed.installDirectory, ".12forge-package.json").readText())
+            val executables = metadata.optJSONArray("executables") ?: return@forEach
+            for (i in 0 until executables.length()) {
+                val relative = executables.getString(i)
+                validateRelativePath(relative)
+                val file = File(installed.installDirectory, relative)
+                if (file.isFile && file.canExecute()) {
+                    paths += (file.parentFile ?: installed.installDirectory).absolutePath
+                }
+            }
+        }
+        return (paths + listOf("/system/bin", "/system/xbin")).joinToString(":")
+    }
+
+    private fun validateRelativePath(path: String) {
+        val normalized = path.replace(Char(92), '/')
+        require(normalized.isNotBlank() && !normalized.startsWith("/") &&
+            !normalized.split('/').any { it.isBlank() || it == "." || it == ".." }) {
+            "Unsafe executable path: $path"
         }
     }
 
