@@ -399,10 +399,5 @@ private fun EditorScreen(
 
 @Composable
 private fun TerminalScreen() {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Default.Terminal, contentDescription = null)
-        Text("Terminal", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("The terminal engine is the next milestone. This screen does not pretend to execute shell commands yet.")
-        Spacer(Modifier.weight(1f))
-    }
+    RealTerminalScreen()
 }
