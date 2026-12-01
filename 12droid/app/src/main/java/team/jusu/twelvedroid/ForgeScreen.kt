@@ -1,0 +1,165 @@
+package team.jusu.twelvedroid
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun ForgeScreen() {
+    val context = LocalContext.current
+    val engine = remember { ForgeEngine(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    var repository by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var catalogue by remember { mutableStateOf(emptyList<ForgePackage>()) }
+    var installed by remember { mutableStateOf(engine.installedPackages()) }
+    var status by remember { mutableStateOf("Add a trusted HTTPS repository to browse packages.") }
+    var busy by remember { mutableStateOf(false) }
+
+    fun runForge(message: String, action: suspend () -> String) {
+        if (busy) return
+        busy = true
+        status = message
+        scope.launch {
+            try {
+                status = withContext(Dispatchers.IO) { action() }
+                installed = withContext(Dispatchers.IO) { engine.installedPackages() }
+            } catch (error: Exception) {
+                status = error.message ?: "12Forge operation failed."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("12Forge", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Package and toolchain manager", style = MaterialTheme.typography.labelMedium)
+        OutlinedTextField(
+            value = repository,
+            onValueChange = { repository = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Trusted HTTPS repository index") },
+            placeholder = { Text("https://packages.example/index.json") },
+            singleLine = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !busy && repository.startsWith("https://"),
+                onClick = {
+                    runForge("Loading repository catalogue…") {
+                        catalogue = engine.fetchCatalogue(repository)
+                        "Loaded ${catalogue.size} package(s)."
+                    }
+                }
+            ) { Text("Refresh catalogue") }
+            TextButton(
+                enabled = !busy,
+                onClick = { installed = engine.installedPackages(); status = "Installed packages refreshed." }
+            ) { Text("Installed") }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Search packages") },
+            singleLine = true
+        )
+        if (busy) CircularProgressIndicator()
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Installed locally (${installed.size})", fontWeight = FontWeight.SemiBold)
+        if (installed.isNotEmpty()) {
+            LazyColumn(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(installed, key = { it.name }) { pkg ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(pkg.name, fontWeight = FontWeight.SemiBold)
+                            Text("Version ${pkg.version}", style = MaterialTheme.typography.bodySmall)
+                            TextButton(
+                                enabled = !busy,
+                                onClick = {
+                                    runForge("Removing ${pkg.name}…") {
+                                        engine.remove(pkg.name)
+                                        "Removed ${pkg.name}."
+                                    }
+                                }
+                            ) { Text("Remove") }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Repository packages (${catalogue.size})", fontWeight = FontWeight.SemiBold)
+        val filtered = catalogue.filter {
+            query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true)
+        }
+        if (filtered.isEmpty()) {
+            Text(
+                if (catalogue.isEmpty()) "No repository configured or no catalogue loaded yet."
+                else "No packages match your search.",
+                style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(filtered, key = { it.name }) { pkg ->
+                    val current = installed.firstOrNull { it.name == pkg.name }
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(pkg.name, fontWeight = FontWeight.SemiBold)
+                            Text("Version ${pkg.version}", style = MaterialTheme.typography.labelMedium)
+                            if (pkg.description.isNotBlank()) Text(pkg.description, style = MaterialTheme.typography.bodySmall)
+                            Button(
+                                enabled = !busy && current?.version != pkg.version,
+                                onClick = {
+                                    runForge("Verifying and installing ${pkg.name}…") {
+                                        val result = engine.install(pkg)
+                                        "Installed ${result.name} ${result.version} after checksum verification."
+                                    }
+                                }
+                            ) { Text(if (current == null) "Install" else "Update") }
+                        }
+                    }
+                }
+            }
+        }
+        Text(
+            "Packages install inside 12Droid's private storage. Only HTTPS repositories and SHA-256-verified ZIP archives are accepted. No root access is used.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
