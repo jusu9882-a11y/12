@@ -46,6 +46,7 @@ class ForgeEngine(context: Context) {
             connectTimeout = 12_000
             readTimeout = 20_000
             requestMethod = "GET"
+            instanceFollowRedirects = false
             setRequestProperty("Accept", "application/json")
         }
         try {
@@ -135,9 +136,10 @@ class ForgeEngine(context: Context) {
             connectTimeout = 15_000
             readTimeout = 30_000
             requestMethod = "GET"
+            instanceFollowRedirects = false
         }
         try {
-            check(connection.responseCode in 200..299) { "Package server returned HTTP ${connection.responseCode}" }
+            check(connection.responseCode in 200..299) { "Package server returned HTTP ${connection.responseCode}; redirects are not accepted." }
             connection.inputStream.use { input ->
                 FileOutputStream(destination).use { output ->
                     val buffer = ByteArray(32 * 1024)
@@ -164,7 +166,7 @@ class ForgeEngine(context: Context) {
                 val entry = zip.nextEntry ?: break
                 entries++
                 check(entries <= MAX_ENTRIES) { "Package contains too many archive entries." }
-                val relative = entry.name.replace('\\\\', '/')
+                val relative = entry.name.replace('\\\\', '/').removeSuffix("/")
                 check(relative.isNotBlank() && !relative.startsWith("/") &&
                     !relative.split('/').any { it == ".." || it.isEmpty() }) {
                     "Unsafe archive path rejected: ${entry.name}"
