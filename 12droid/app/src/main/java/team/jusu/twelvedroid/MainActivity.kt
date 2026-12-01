@@ -1,8 +1,13 @@
 package team.jusu.twelvedroid
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,16 +15,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.SmartToy
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +36,16 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -47,13 +57,52 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Destination(val title: String) {
-    WORKSPACE("Workspace"), EDITOR("Editor"), ASSISTANT("Assistant")
+    WORKSPACE("Workspace"), EDITOR("Editor"), TERMINAL("Terminal")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TwelveDroidApp() {
+    val context = LocalContext.current
+    val storage = remember { WorkspaceStorage(context.applicationContext) }
     var destination by rememberSaveable { mutableStateOf(Destination.WORKSPACE) }
+    var rootUriText by rememberSaveable { mutableStateOf(storage.savedRoot()?.toString().orEmpty()) }
+    var currentUriText by rememberSaveable { mutableStateOf(rootUriText) }
+    var entries by remember { mutableStateOf(emptyList<WorkspaceEntry>()) }
+    var openFileUriText by rememberSaveable { mutableStateOf("") }
+    var openFileName by rememberSaveable { mutableStateOf("") }
+    var source by rememberSaveable { mutableStateOf("") }
+    var status by rememberSaveable { mutableStateOf("Choose a project folder to get started.") }
+
+    fun refreshFolder(uri: Uri) {
+        currentUriText = uri.toString()
+        entries = try {
+            storage.list(uri)
+        } catch (error: Exception) {
+            status = error.message ?: "Could not read this folder."
+            emptyList()
+        }
+    }
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                storage.rememberRoot(uri)
+                rootUriText = uri.toString()
+                refreshFolder(uri)
+                status = "Project folder connected. Access is limited to the folder you selected."
+            } catch (error: Exception) {
+                status = "Folder access could not be saved: ${error.message ?: "permission unavailable"}"
+            }
+        }
+    }
+
     MaterialTheme {
         Scaffold(
             topBar = {
@@ -61,7 +110,14 @@ private fun TwelveDroidApp() {
                     title = {
                         Column {
                             Text("12Droid", fontWeight = FontWeight.Bold)
-                            Text("Mobile development workspace", style = MaterialTheme.typography.labelSmall)
+                            Text("Android development environment", style = MaterialTheme.typography.labelSmall)
+                        }
+                    },
+                    navigationIcon = {
+                        if (destination == Destination.EDITOR && openFileUriText.isNotEmpty()) {
+                            TextButton(onClick = { destination = Destination.WORKSPACE }) {
+                                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                            }
                         }
                     }
                 )
@@ -77,7 +133,7 @@ private fun TwelveDroidApp() {
                                     when (item) {
                                         Destination.WORKSPACE -> Icons.Default.FolderOpen
                                         Destination.EDITOR -> Icons.Default.Code
-                                        Destination.ASSISTANT -> Icons.Default.SmartToy
+                                        Destination.TERMINAL -> Icons.Default.Terminal
                                     },
                                     contentDescription = item.title
                                 )
@@ -90,44 +146,115 @@ private fun TwelveDroidApp() {
         ) { padding ->
             Surface(Modifier.fillMaxSize().padding(padding)) {
                 when (destination) {
-                    Destination.WORKSPACE -> WorkspaceScreen()
-                    Destination.EDITOR -> EditorScreen()
-                    Destination.ASSISTANT -> AssistantScreen()
+                    Destination.WORKSPACE -> WorkspaceScreen(
+                        rootUriText = rootUriText,
+                        currentUriText = currentUriText,
+                        entries = entries,
+                        status = status,
+                        onChooseFolder = { folderPicker.launch(null) },
+                        onRefresh = {
+                            currentUriText.toUriOrNull()?.let(::refreshFolder)
+                        },
+                        onGoUp = {
+                            if (currentUriText != rootUriText) {
+                                refreshFolder(Uri.parse(rootUriText))
+                            }
+                        },
+                        onOpenEntry = { entry ->
+                            if (entry.isDirectory) {
+                                refreshFolder(entry.uri)
+                            } else {
+                                try {
+                                    source = storage.read(entry.uri)
+                                    openFileUriText = entry.uri.toString()
+                                    openFileName = entry.name
+                                    status = "Opened $openFileName"
+                                    destination = Destination.EDITOR
+                                } catch (error: Exception) {
+                                    status = error.message ?: "Could not open this file."
+                                }
+                            }
+                        }
+                    )
+                    Destination.EDITOR -> EditorScreen(
+                        fileName = openFileName,
+                        source = source,
+                        status = status,
+                        onSourceChange = { source = it },
+                        onSave = {
+                            try {
+                                if (openFileUriText.isBlank()) error("Open a project file before saving.")
+                                storage.write(Uri.parse(openFileUriText), source)
+                                status = "Saved $openFileName"
+                            } catch (error: Exception) {
+                                status = error.message ?: "Save failed."
+                            }
+                        }
+                    )
+                    Destination.TERMINAL -> TerminalScreen()
                 }
             }
         }
     }
 }
 
+private fun String.toUriOrNull(): Uri? = takeIf { it.isNotBlank() }?.let(Uri::parse)
+
 @Composable
-private fun WorkspaceScreen() {
-    val features = listOf(
-        "Project workspace" to "Open and manage source projects on this device.",
-        "Code editor" to "Read and edit project files with a mobile-friendly editor.",
-        "Git integration" to "Inspect changes, branches and commit history.",
-        "Build tools" to "Run supported Android builds locally or use a remote build worker."
-    )
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(16.dp),
+private fun WorkspaceScreen(
+    rootUriText: String,
+    currentUriText: String,
+    entries: List<WorkspaceEntry>,
+    status: String,
+    onChooseFolder: () -> Unit,
+    onRefresh: () -> Unit,
+    onGoUp: () -> Unit,
+    onOpenEntry: (WorkspaceEntry) -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Build anywhere.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("A native Android companion to the 12 desktop IDE.")
-                    Text("12Droid  •  Preview 0.1.0", style = MaterialTheme.typography.labelMedium)
-                }
+        Text("Project workspace", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onChooseFolder) { Text(if (rootUriText.isBlank()) "Open project folder" else "Change folder") }
+            if (rootUriText.isNotBlank()) TextButton(onClick = onRefresh) { Text("Refresh") }
+            if (rootUriText.isNotBlank() && currentUriText != rootUriText) {
+                TextButton(onClick = onGoUp) { Text("Project root") }
             }
         }
-        items(features) { (title, detail) ->
+        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (rootUriText.isBlank()) {
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(title, fontWeight = FontWeight.SemiBold)
-                    Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.FolderOpen, contentDescription = null)
+                    Text("Your projects stay under your control.", fontWeight = FontWeight.SemiBold)
+                    Text("Choose a folder using Android's system picker. 12Droid will only access the folder you grant.")
+                }
+            }
+        } else if (entries.isEmpty()) {
+            Text("This folder is empty, or it contains no items that the provider can display.")
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(entries, key = { it.uri.toString() }) { entry ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onOpenEntry(entry) }.padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            if (entry.isDirectory) Icons.Default.Folder else Icons.Default.Code,
+                            contentDescription = null
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.name, fontWeight = FontWeight.Medium)
+                            Text(
+                                if (entry.isDirectory) "Folder" else if (entry.sizeBytes > 0) "${entry.sizeBytes} bytes" else "File",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Divider()
                 }
             }
         }
@@ -135,46 +262,36 @@ private fun WorkspaceScreen() {
 }
 
 @Composable
-private fun EditorScreen() {
-    var source by rememberSaveable { mutableStateOf("// Select a project file to begin editing.\n") }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+private fun EditorScreen(
+    fileName: String,
+    source: String,
+    status: String,
+    onSourceChange: (String) -> Unit,
+    onSave: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Editor", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("The editor surface is ready; project file access and syntax services are the next implementation stage.")
+        Text(if (fileName.isBlank()) "No file open" else fileName, style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
             value = source,
-            onValueChange = { source = it },
+            onValueChange = onSourceChange,
             modifier = Modifier.fillMaxWidth().weight(1f),
-            label = { Text("Scratch editor") },
+            label = { Text("Source") },
             minLines = 12
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = onSave, enabled = fileName.isNotBlank()) { Text("Save file") }
+            Text(status, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
 @Composable
-private fun AssistantScreen() {
-    var prompt by rememberSaveable { mutableStateOf("") }
+private fun TerminalScreen() {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Default.SmartToy, contentDescription = null)
-            Text("ChatGPT assistant", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        }
-        Card(Modifier.fillMaxWidth()) {
-            Text(
-                "The assistant interface is planned for project-aware conversations, file reading and reviewed edits. Connect it to your OpenAI API key when the secure API client is implemented.",
-                Modifier.padding(16.dp)
-            )
-        }
-        OutlinedTextField(
-            value = prompt,
-            onValueChange = { prompt = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Ask about your code") },
-            minLines = 3
-        )
-        Button(onClick = { }, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Text("Assistant connection coming next")
-        }
+        Icon(Icons.Default.Terminal, contentDescription = null)
+        Text("Terminal", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("The terminal engine is the next milestone. This screen does not pretend to execute shell commands yet.")
         Spacer(Modifier.weight(1f))
-        Text("No API key is requested or stored in this preview.", style = MaterialTheme.typography.labelSmall)
     }
 }
