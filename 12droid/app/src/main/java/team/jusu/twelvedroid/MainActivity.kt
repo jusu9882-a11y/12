@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Destination(val title: String) {
-    WORKSPACE("Workspace"), EDITOR("Editor"), TERMINAL("Terminal")
+    WORKSPACE("Workspace"), EDITOR("Editor"), TERMINAL("Terminal"), FORGE("12Forge")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
