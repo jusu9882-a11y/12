@@ -34,7 +34,8 @@ fun ForgeScreen() {
     val context = LocalContext.current
     val engine = remember { ForgeEngine(context.applicationContext) }
     val scope = rememberCoroutineScope()
-    var repository by remember { mutableStateOf("") }
+    val preferences = remember { context.getSharedPreferences("12forge", android.content.Context.MODE_PRIVATE) }
+    var repository by remember { mutableStateOf(preferences.getString("repository_url", "").orEmpty()) }
     var query by remember { mutableStateOf("") }
     var catalogue by remember { mutableStateOf(emptyList<ForgePackage>()) }
     var installed by remember { mutableStateOf(engine.installedPackages()) }
@@ -65,7 +66,10 @@ fun ForgeScreen() {
         Text("Package and toolchain manager", style = MaterialTheme.typography.labelMedium)
         OutlinedTextField(
             value = repository,
-            onValueChange = { repository = it },
+            onValueChange = {
+                repository = it
+                preferences.edit().putString("repository_url", it).apply()
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Trusted HTTPS repository index") },
             placeholder = { Text("https://packages.example/index.json") },
