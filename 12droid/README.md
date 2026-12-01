@@ -8,11 +8,14 @@
 - Workspace folder selection through Android's Storage Access Framework.
 - Persistent read/write permission for the folder explicitly selected by the user.
 - A real PTY-backed Android system shell terminal (not a Linux distribution or Termux app).
-- 12Forge package manager foundation: configurable HTTPS catalogue, package search, install/update/remove, SHA-256 archive verification, staged activation, and guarded ZIP extraction into app-private storage.
+- 12Forge package manager foundation: configurable HTTPS catalogue (saved locally), package search, install/update/remove, SHA-256 archive verification, staged activation, guarded ZIP extraction, and optional executable manifests.
+- Declared 12Forge executables are path-validated, marked executable after extraction, and added to the embedded terminal PATH; undeclared files are not automatically executable.
 - Top-level project folder browsing and navigation into subfolders.
 - Open text files, edit their contents, and save changes back to the selected document provider.
 - Workspace permission is limited to the folder the user chooses; no broad all-files permission is requested.
 - ChatGPT and Gemini are not embedded in the IDE. Optional external AI connectors are a later milestone and will be disabled by default.
+
+A 12Forge index uses schema 1 with a `packages` array. Each package has `name`, `version`, `description`, `url`, and `sha256`. Optional `executables` is an array of package-relative file paths (for example `["bin/tool"]`); every declared path must exist inside the extracted archive. The terminal adds the parent directories of installed declared executables to PATH. Only configure repositories you trust: SHA-256 verifies archive integrity against the index, but does not authenticate the publisher or index itself.
 
 The current editor is a functional plain-text editor. Syntax highlighting, tabs, Git integration, a managed Linux root filesystem, and Android build tooling are not implemented yet. 12Forge currently has no official public package repository; users must provide a compatible HTTPS repository index until the official catalogue is published.
 
