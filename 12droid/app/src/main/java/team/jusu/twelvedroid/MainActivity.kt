@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Terminal
@@ -152,6 +153,7 @@ private fun TwelveDroidApp() {
                                         Destination.WORKSPACE -> Icons.Default.FolderOpen
                                         Destination.EDITOR -> Icons.Default.Code
                                         Destination.TERMINAL -> Icons.Default.Terminal
+                                        Destination.FORGE -> Icons.Default.Build
                                     },
                                     contentDescription = item.title
                                 )
@@ -251,6 +253,7 @@ private fun TwelveDroidApp() {
                         }
                     )
                     Destination.TERMINAL -> TerminalScreen()
+                    Destination.FORGE -> ForgeScreen()
                 }
             }
         }
