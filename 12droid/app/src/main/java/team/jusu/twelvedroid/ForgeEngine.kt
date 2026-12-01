@@ -1,0 +1,238 @@
+package team.jusu.twelvedroid
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.zip.ZipInputStream
+
+data class ForgePackage(
+    val name: String,
+    val version: String,
+    val description: String,
+    val downloadUrl: String,
+    val sha256: String
+)
+
+data class ForgeInstalledPackage(
+    val name: String,
+    val version: String,
+    val installDirectory: File
+)
+
+/**
+ * 12Forge's first package engine.
+ *
+ * Repository index format:
+ * {"schema":1,"packages":[{"name":"...","version":"...","description":"...",
+ * "url":"packages/example.zip","sha256":"64 lowercase hex characters"}]}
+ *
+ * Package archives are ZIP files. All extraction is staged, checksum-verified,
+ * size-limited, and path-checked before the active installation is replaced.
+ */
+class ForgeEngine(context: Context) {
+    private val root = File(context.filesDir, "12forge").apply { mkdirs() }
+    private val packagesDir = File(root, "packages").apply { mkdirs() }
+    private val stagingDir = File(root, "staging").apply { mkdirs() }
+
+    fun fetchCatalogue(repositoryUrl: String): List<ForgePackage> {
+        val indexUrl = requireHttps(repositoryUrl.trim())
+        val connection = (URL(indexUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12_000
+            readTimeout = 20_000
+            requestMethod = "GET"
+            setRequestProperty("Accept", "application/json")
+        }
+        try {
+            check(connection.responseCode in 200..299) { "Repository returned HTTP ${connection.responseCode}" }
+            val bytes = connection.inputStream.use { it.readBytesLimited(MAX_INDEX_BYTES) }
+            val json = JSONObject(bytes.toString(Charsets.UTF_8))
+            require(json.optInt("schema", -1) == 1) { "Unsupported 12Forge repository schema." }
+            val array = json.getJSONArray("packages")
+            val base = URL(indexUrl)
+            return (0 until array.length()).map { i ->
+                val item = array.getJSONObject(i)
+                val name = item.getString("name")
+                val version = item.getString("version")
+                require(NAME.matches(name)) { "Invalid package name: $name" }
+                require(VERSION.matches(version)) { "Invalid version for $name" }
+                val relative = item.getString("url")
+                val resolved = URL(base, relative).toString()
+                require(URL(resolved).protocol.equals("https", true)) { "Package downloads must use HTTPS." }
+                val checksum = item.getString("sha256").lowercase(Locale.ROOT)
+                require(SHA256.matches(checksum)) { "Invalid SHA-256 for $name." }
+                ForgePackage(name, version, item.optString("description"), resolved, checksum)
+            }.also { list ->
+                require(list.map { it.name }.distinct().size == list.size) { "Repository contains duplicate package names." }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    fun installedPackages(): List<ForgeInstalledPackage> =
+        packagesDir.listFiles()?.filter { it.isDirectory }?.mapNotNull { directory ->
+            val metadata = File(directory, ".12forge-package.json")
+            if (!metadata.isFile) null else runCatching {
+                val json = JSONObject(metadata.readText())
+                ForgeInstalledPackage(json.getString("name"), json.getString("version"), directory)
+            }.getOrNull()
+        }?.sortedBy { it.name } ?: emptyList()
+
+    fun install(pkg: ForgePackage): ForgeInstalledPackage {
+        require(NAME.matches(pkg.name)) { "Invalid package name." }
+        require(VERSION.matches(pkg.version)) { "Invalid package version." }
+        require(SHA256.matches(pkg.sha256)) { "Invalid package checksum." }
+        require(URL(pkg.downloadUrl).protocol.equals("https", true)) { "Package downloads must use HTTPS." }
+
+        val token = "${pkg.name}-${System.nanoTime()}"
+        val archive = File(stagingDir, "$token.zip")
+        val extracted = File(stagingDir, "$token.new")
+        val target = File(packagesDir, pkg.name)
+        val backup = File(stagingDir, "$token.old")
+        try {
+            download(pkg.downloadUrl, archive)
+            check(sha256(archive) == pkg.sha256.lowercase(Locale.ROOT)) {
+                "Checksum verification failed for ${pkg.name}; package was not installed."
+            }
+            extracted.mkdirs()
+            extractSafely(archive, extracted)
+            File(extracted, ".12forge-package.json").writeText(
+                JSONObject().put("name", pkg.name).put("version", pkg.version).toString()
+            )
+            if (target.exists()) {
+                check(target.renameTo(backup)) { "Could not move the previous installation safely." }
+            }
+            if (!extracted.renameTo(target)) {
+                if (backup.exists()) backup.renameTo(target)
+                error("Could not activate the new package installation.")
+            }
+            backup.deleteRecursively()
+            return ForgeInstalledPackage(pkg.name, pkg.version, target)
+        } finally {
+            archive.delete()
+            extracted.deleteRecursively()
+            if (backup.exists() && !target.exists()) backup.renameTo(target)
+        }
+    }
+
+    fun remove(packageName: String) {
+        require(NAME.matches(packageName)) { "Invalid package name." }
+        val target = File(packagesDir, packageName)
+        if (target.exists()) {
+            require(target.canonicalFile.parentFile == packagesDir.canonicalFile) { "Invalid package path." }
+            check(target.deleteRecursively()) { "Could not remove $packageName." }
+        }
+    }
+
+    private fun download(address: String, destination: File) {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            requestMethod = "GET"
+        }
+        try {
+            check(connection.responseCode in 200..299) { "Package server returned HTTP ${connection.responseCode}" }
+            connection.inputStream.use { input ->
+                FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(32 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        check(total <= MAX_ARCHIVE_BYTES) { "Package archive exceeds the 512 MiB limit." }
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun extractSafely(archive: File, destination: File) {
+        var entries = 0
+        var totalBytes = 0L
+        ZipInputStream(BufferedInputStream(archive.inputStream())).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entries++
+                check(entries <= MAX_ENTRIES) { "Package contains too many archive entries." }
+                val relative = entry.name.replace('\\\\', '/')
+                check(relative.isNotBlank() && !relative.startsWith("/") &&
+                    !relative.split('/').any { it == ".." || it.isEmpty() }) {
+                    "Unsafe archive path rejected: ${entry.name}"
+                }
+                val output = File(destination, relative)
+                check(output.canonicalPath.startsWith(destination.canonicalPath + File.separator)) {
+                    "Archive path escapes the installation directory."
+                }
+                if (entry.isDirectory) {
+                    output.mkdirs()
+                } else {
+                    output.parentFile?.mkdirs()
+                    FileOutputStream(output).use { stream ->
+                        val buffer = ByteArray(32 * 1024)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            check(totalBytes <= MAX_EXTRACTED_BYTES) { "Expanded package exceeds the 1 GiB limit." }
+                            stream.write(buffer, 0, count)
+                        }
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    private fun requireHttps(address: String): String {
+        val parsed = URL(address)
+        require(parsed.protocol.equals("https", true)) { "12Forge repositories must use HTTPS." }
+        return parsed.toString()
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(32 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun java.io.InputStream.readBytesLimited(limit: Int): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= limit) { "Repository index is too large." }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    companion object {
+        private val NAME = Regex("[a-z0-9][a-z0-9._+-]{0,63}")
+        private val VERSION = Regex("[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}")
+        private val SHA256 = Regex("[a-f0-9]{64}")
+        private const val MAX_INDEX_BYTES = 2 * 1024 * 1024
+        private const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
+        private const val MAX_EXTRACTED_BYTES = 1024L * 1024 * 1024
+        private const val MAX_ENTRIES = 10_000
+    }
+}
