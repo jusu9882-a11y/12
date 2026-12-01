@@ -65,7 +65,13 @@ class ForgeEngine(context: Context) {
                 require(VERSION.matches(version)) { "Invalid version for $name" }
                 val relative = item.getString("url")
                 val resolved = URL(base, relative).toString()
-                require(URL(resolved).protocol.equals("https", true)) { "Package downloads must use HTTPS." }
+                val packageUrl = URL(resolved)
+                require(packageUrl.protocol.equals("https", true) &&
+                    packageUrl.host.equals(base.host, true) &&
+                    packageUrl.port == base.port &&
+                    packageUrl.userInfo == null) {
+                    "Package downloads must use HTTPS from the same repository host."
+                }
                 val checksum = item.getString("sha256").lowercase(Locale.ROOT)
                 require(SHA256.matches(checksum)) { "Invalid SHA-256 for $name." }
                 val executables = item.optJSONArray("executables")
@@ -240,7 +246,9 @@ class ForgeEngine(context: Context) {
 
     private fun requireHttps(address: String): String {
         val parsed = URL(address)
-        require(parsed.protocol.equals("https", true)) { "12Forge repositories must use HTTPS." }
+        require(parsed.protocol.equals("https", true) && parsed.userInfo == null) {
+            "12Forge repositories must use HTTPS without embedded credentials."
+        }
         return parsed.toString()
     }
 
