@@ -81,12 +81,12 @@ fun RealTerminalScreen() {
             }
         )
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TerminalKey("ESC") { session.write(byteArrayOf(27)) }
-            TerminalKey("TAB") { session.write(byteArrayOf(9)) }
-            TerminalKey("CTRL-C") { session.write(byteArrayOf(3)) }
-            TerminalKey("CTRL-D") { session.write(byteArrayOf(4)) }
-            TerminalKey("↑") { session.write("\u001b[A".toByteArray()) }
-            TerminalKey("↓") { session.write("\u001b[B".toByteArray()) }
+            TerminalKey("ESC") { session.write("\u001b") }
+            TerminalKey("TAB") { session.write("\t") }
+            TerminalKey("CTRL-C") { session.write("\u0003") }
+            TerminalKey("CTRL-D") { session.write("\u0004") }
+            TerminalKey("↑") { session.write("\u001b[A") }
+            TerminalKey("↓") { session.write("\u001b[B") }
         }
     }
 }
@@ -124,15 +124,12 @@ private class TerminalCallbacks(
     override fun onPasteTextFromClipboard(session: TerminalSession?) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-        session?.write(text.toByteArray(Charsets.UTF_8))
+        session?.write(text)
     }
 
     override fun onBell(session: TerminalSession) = Unit
     override fun onColorsChanged(session: TerminalSession) { view?.invalidate() }
     override fun onTerminalCursorStateChange(state: Boolean) { view?.invalidate() }
-    override fun setTerminalShellPid(session: TerminalSession, pid: Int) {
-        onStatus("Shell running • PID $pid")
-    }
     override fun getTerminalCursorStyle(): Int? = null
     override fun logError(tag: String, message: String) { onStatus("$tag: $message") }
     override fun logWarn(tag: String, message: String) { onStatus("$tag: $message") }
