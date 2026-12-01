@@ -166,7 +166,7 @@ class ForgeEngine(context: Context) {
                 val entry = zip.nextEntry ?: break
                 entries++
                 check(entries <= MAX_ENTRIES) { "Package contains too many archive entries." }
-                val relative = entry.name.replace('\\\\', '/').removeSuffix("/")
+                val relative = entry.name.replace(Char(92), '/').removeSuffix("/")
                 check(relative.isNotBlank() && !relative.startsWith("/") &&
                     !relative.split('/').any { it == ".." || it.isEmpty() }) {
                     "Unsafe archive path rejected: ${entry.name}"
