@@ -36,10 +36,11 @@ fun ForgeScreen() {
     val scope = rememberCoroutineScope()
     val preferences = remember { context.getSharedPreferences("12forge", android.content.Context.MODE_PRIVATE) }
     var repository by remember { mutableStateOf(preferences.getString("repository_url", "").orEmpty()) }
+    var trustedKey by remember { mutableStateOf(preferences.getString("repository_public_key", "").orEmpty()) }
     var query by remember { mutableStateOf("") }
     var catalogue by remember { mutableStateOf(emptyList<ForgePackage>()) }
     var installed by remember { mutableStateOf(engine.installedPackages()) }
-    var status by remember { mutableStateOf("Add a trusted HTTPS repository to browse packages.") }
+    var status by remember { mutableStateOf("Add a repository URL and its trusted Ed25519 public key to verify the catalogue.") }
     var busy by remember { mutableStateOf(false) }
 
     fun runForge(message: String, action: suspend () -> String) {
@@ -75,13 +76,25 @@ fun ForgeScreen() {
             placeholder = { Text("https://packages.example/index.json") },
             singleLine = true
         )
+        OutlinedTextField(
+            value = trustedKey,
+            onValueChange = {
+                trustedKey = it
+                preferences.edit().putString("repository_public_key", it).apply()
+            },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Trusted Ed25519 public key (Base64 X.509)") },
+            placeholder = { Text("Paste the repository publisher public key") },
+            minLines = 2,
+            maxLines = 3
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                enabled = !busy && repository.startsWith("https://"),
+                enabled = !busy && repository.startsWith("https://") && trustedKey.isNotBlank(),
                 onClick = {
                     runForge("Loading repository catalogue…") {
-                        catalogue = engine.fetchCatalogue(repository)
-                        "Loaded ${catalogue.size} package(s)."
+                        catalogue = engine.fetchCatalogue(repository, trustedKey)
+                        "Signature verified. Loaded ${catalogue.size} package(s)."
                     }
                 }
             ) { Text("Refresh catalogue") }
@@ -161,7 +174,7 @@ fun ForgeScreen() {
             }
         }
         Text(
-            "Packages install inside 12Droid's private storage. Only HTTPS repositories and SHA-256-verified ZIP archives are accepted. No root access is used.",
+            "Packages install inside 12Droid's private storage. A valid Ed25519 signature is required for every catalogue refresh. Configure the publisher public key from a trusted source. Package ZIPs are checked against signed SHA-256 hashes before installation. No root access is used.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
