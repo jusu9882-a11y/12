@@ -7,12 +7,14 @@
 - Native Kotlin and Jetpack Compose application.
 - Workspace folder selection through Android's Storage Access Framework.
 - Persistent read/write permission for the folder explicitly selected by the user.
+- A real PTY-backed Android system shell terminal (not a Linux distribution or Termux app).
+- 12Forge package manager foundation: configurable HTTPS catalogue, package search, install/update/remove, SHA-256 archive verification, staged activation, and guarded ZIP extraction into app-private storage.
 - Top-level project folder browsing and navigation into subfolders.
 - Open text files, edit their contents, and save changes back to the selected document provider.
 - Workspace permission is limited to the folder the user chooses; no broad all-files permission is requested.
 - ChatGPT and Gemini are not embedded in the IDE. Optional external AI connectors are a later milestone and will be disabled by default.
 
-The current editor is a functional plain-text editor. Syntax highlighting, tabs, project creation, Git, a real interactive terminal, and Android build tooling are not implemented yet.
+The current editor is a functional plain-text editor. Syntax highlighting, tabs, Git integration, a managed Linux root filesystem, and Android build tooling are not implemented yet. 12Forge currently has no official public package repository; users must provide a compatible HTTPS repository index until the official catalogue is published.
 
 ## Requirements
 
