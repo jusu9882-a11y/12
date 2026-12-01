@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,6 +81,16 @@ private fun TwelveDroidApp() {
         } catch (error: Exception) {
             status = error.message ?: "Could not read this folder."
             emptyList()
+        }
+    }
+
+    LaunchedEffect(rootUriText) {
+        rootUriText.toUriOrNull()?.let { savedUri ->
+            try {
+                entries = storage.list(savedUri)
+            } catch (error: Exception) {
+                status = error.message ?: "The saved project folder is no longer available."
+            }
         }
     }
 
