@@ -52,7 +52,7 @@ fun RealTerminalScreen() {
     }
 
     DisposableEffect(session) {
-        onDispose { session.finishIfRunning() }
+        onDispose { if (session.pid > 0) session.finishIfRunning() }
     }
 
     Column(
