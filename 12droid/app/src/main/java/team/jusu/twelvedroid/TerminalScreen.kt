@@ -33,6 +33,7 @@ import com.termux.view.TerminalViewClient
 fun RealTerminalScreen() {
     val context = LocalContext.current
     val status = remember { mutableStateOf("Starting Android shell…") }
+    val forgePath = remember(context) { ForgeEngine(context.applicationContext).executableSearchPath() }
     val callbacks = remember(context) { TerminalCallbacks(context) { status.value = it } }
     val session = remember(context) {
         TerminalSession(
@@ -42,7 +43,7 @@ fun RealTerminalScreen() {
             arrayOf(
                 "HOME=${context.filesDir.absolutePath}",
                 "PREFIX=${context.filesDir.absolutePath}",
-                "PATH=/system/bin:/system/xbin",
+                "PATH=$forgePath",
                 "TERM=xterm-256color",
                 "LANG=C.UTF-8"
             ),
