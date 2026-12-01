@@ -1,6 +1,7 @@
 package team.jusu.twelvedroid
 
 import android.content.Context
+import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.File
@@ -8,6 +9,9 @@ import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import org.bouncycastle.asn1.x509.SubjectPublicKeyInfo
+import org.bouncycastle.crypto.params.Ed25519PublicKeyParameters
+import org.bouncycastle.crypto.signers.Ed25519Signer
 import java.util.Locale
 import java.util.zip.ZipInputStream
 
@@ -41,47 +45,81 @@ class ForgeEngine(context: Context) {
     private val packagesDir = File(root, "packages").apply { mkdirs() }
     private val stagingDir = File(root, "staging").apply { mkdirs() }
 
-    fun fetchCatalogue(repositoryUrl: String): List<ForgePackage> {
+    fun fetchCatalogue(repositoryUrl: String, trustedPublicKey: String): List<ForgePackage> {
         val indexUrl = requireHttps(repositoryUrl.trim())
-        val connection = (URL(indexUrl).openConnection() as HttpURLConnection).apply {
+        val indexBytes = fetchHttpsBytes(indexUrl, MAX_INDEX_BYTES)
+        val signatureUrl = "$indexUrl.sig"
+        val signatureBytes = fetchHttpsBytes(signatureUrl, MAX_SIGNATURE_BYTES)
+        verifyIndexSignature(indexBytes, signatureBytes, trustedPublicKey)
+
+        val json = JSONObject(indexBytes.toString(Charsets.UTF_8))
+        require(json.optInt("schema", -1) == 1) { "Unsupported 12Forge repository schema." }
+        val array = json.getJSONArray("packages")
+        val base = URL(indexUrl)
+        return (0 until array.length()).map { i ->
+            val item = array.getJSONObject(i)
+            val name = item.getString("name")
+            val version = item.getString("version")
+            require(NAME.matches(name)) { "Invalid package name: $name" }
+            require(VERSION.matches(version)) { "Invalid version for $name" }
+            val relative = item.getString("url")
+            val resolved = URL(base, relative).toString()
+            val packageUrl = URL(resolved)
+            require(packageUrl.protocol.equals("https", true) &&
+                packageUrl.host.equals(base.host, true) &&
+                packageUrl.port == base.port &&
+                packageUrl.userInfo == null) {
+                "Package downloads must use HTTPS from the same repository host."
+            }
+            val checksum = item.getString("sha256").lowercase(Locale.ROOT)
+            require(SHA256.matches(checksum)) { "Invalid SHA-256 for $name." }
+            val executables = item.optJSONArray("executables")
+                ?.let { paths -> (0 until paths.length()).map { paths.getString(it) } }
+                ?: emptyList()
+            executables.forEach { validateRelativePath(it) }
+            ForgePackage(name, version, item.optString("description"), resolved, checksum, executables)
+        }.also { list ->
+            require(list.map { it.name }.distinct().size == list.size) { "Repository contains duplicate package names." }
+        }
+    }
+
+    private fun verifyIndexSignature(indexBytes: ByteArray, signatureBytes: ByteArray, trustedPublicKey: String) {
+        val encodedKey = try {
+            Base64.decode(trustedPublicKey.trim(), Base64.DEFAULT)
+        } catch (_: IllegalArgumentException) {
+            throw IllegalArgumentException("Trusted repository public key is not valid Base64.")
+        }
+        val rawKey = try {
+            SubjectPublicKeyInfo.getInstance(encodedKey).publicKeyData.bytes
+        } catch (_: Exception) {
+            throw IllegalArgumentException("Trusted repository key must be an Ed25519 X.509 public key.")
+        }
+        require(rawKey.size == ED25519_PUBLIC_KEY_BYTES) { "Invalid Ed25519 public key length." }
+        require(signatureBytes.size == ED25519_SIGNATURE_BYTES) { "Repository signature must be a 64-byte Ed25519 signature." }
+        val verifier = Ed25519Signer()
+        verifier.init(false, Ed25519PublicKeyParameters(rawKey, 0))
+        verifier.update(indexBytes, 0, indexBytes.size)
+        check(verifier.verifySignature(signatureBytes)) {
+            "Repository signature verification failed. The index was rejected."
+        }
+    }
+
+    private fun fetchHttpsBytes(address: String, limit: Int): ByteArray {
+        val parsed = URL(address)
+        require(parsed.protocol.equals("https", true) && parsed.userInfo == null) {
+            "12Forge repository resources must use HTTPS without embedded credentials."
+        }
+        val connection = (parsed.openConnection() as HttpURLConnection).apply {
             connectTimeout = 12_000
             readTimeout = 20_000
             requestMethod = "GET"
             instanceFollowRedirects = false
-            setRequestProperty("Accept", "application/json")
         }
         try {
-            check(connection.responseCode in 200..299) { "Repository returned HTTP ${connection.responseCode}" }
-            val bytes = connection.inputStream.use { it.readBytesLimited(MAX_INDEX_BYTES) }
-            val json = JSONObject(bytes.toString(Charsets.UTF_8))
-            require(json.optInt("schema", -1) == 1) { "Unsupported 12Forge repository schema." }
-            val array = json.getJSONArray("packages")
-            val base = URL(indexUrl)
-            return (0 until array.length()).map { i ->
-                val item = array.getJSONObject(i)
-                val name = item.getString("name")
-                val version = item.getString("version")
-                require(NAME.matches(name)) { "Invalid package name: $name" }
-                require(VERSION.matches(version)) { "Invalid version for $name" }
-                val relative = item.getString("url")
-                val resolved = URL(base, relative).toString()
-                val packageUrl = URL(resolved)
-                require(packageUrl.protocol.equals("https", true) &&
-                    packageUrl.host.equals(base.host, true) &&
-                    packageUrl.port == base.port &&
-                    packageUrl.userInfo == null) {
-                    "Package downloads must use HTTPS from the same repository host."
-                }
-                val checksum = item.getString("sha256").lowercase(Locale.ROOT)
-                require(SHA256.matches(checksum)) { "Invalid SHA-256 for $name." }
-                val executables = item.optJSONArray("executables")
-                    ?.let { paths -> (0 until paths.length()).map { paths.getString(it) } }
-                    ?: emptyList()
-                executables.forEach { validateRelativePath(it) }
-                ForgePackage(name, version, item.optString("description"), resolved, checksum, executables)
-            }.also { list ->
-                require(list.map { it.name }.distinct().size == list.size) { "Repository contains duplicate package names." }
+            check(connection.responseCode in 200..299) {
+                "Repository resource returned HTTP ${connection.responseCode}"
             }
+            return connection.inputStream.use { it.readBytesLimited(limit) }
         } finally {
             connection.disconnect()
         }
@@ -284,6 +322,9 @@ class ForgeEngine(context: Context) {
         private val VERSION = Regex("[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}")
         private val SHA256 = Regex("[a-f0-9]{64}")
         private const val MAX_INDEX_BYTES = 2 * 1024 * 1024
+        private const val MAX_SIGNATURE_BYTES = 128
+        private const val ED25519_PUBLIC_KEY_BYTES = 32
+        private const val ED25519_SIGNATURE_BYTES = 64
         private const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
         private const val MAX_EXTRACTED_BYTES = 1024L * 1024 * 1024
         private const val MAX_ENTRIES = 10_000
