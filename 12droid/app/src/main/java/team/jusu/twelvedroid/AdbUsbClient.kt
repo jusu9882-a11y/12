@@ -111,20 +111,20 @@ class AdbUsbClient(private val usbManager: UsbManager) {
             val packet = readPacket(connection, candidate.input)
             when (packet.command) {
                 OKAY -> {
-                    if (packet.arg0 == localId) {
-                        remoteId = packet.arg1
+                    if (packet.arg1 == localId) {
+                        remoteId = packet.arg0
                         opened = true
                     }
                 }
                 WRTE -> {
-                    if (packet.arg0 == localId) {
+                    if (packet.arg1 == localId) {
                         if (packet.data.isNotEmpty()) output.append(packet.data)
-                        sendPacket(connection, candidate.output, OKAY, localId, packet.arg1, byteArrayOf())
+                        sendPacket(connection, candidate.output, OKAY, localId, packet.arg0, byteArrayOf())
                     }
                 }
                 CLSE -> {
-                    if (packet.arg0 == localId || !opened) {
-                        sendPacket(connection, candidate.output, CLSE, localId, packet.arg1, byteArrayOf())
+                    if (packet.arg1 == localId || !opened) {
+                        sendPacket(connection, candidate.output, CLSE, localId, packet.arg0, byteArrayOf())
                         return output.toString(Charsets.UTF_8)
                     }
                 }
