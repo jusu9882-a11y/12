@@ -2,6 +2,7 @@
 #include <Python.h>
 #include <android/log.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -142,10 +143,12 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeExecute(
     }
 
     PyGILState_STATE gil = PyGILState_Ensure();
-    if (chdir(working_directory) != 0) {
+    int original_cwd_fd = open(".", O_RDONLY | O_CLOEXEC);
+    if (original_cwd_fd < 0 || chdir(working_directory) != 0) {
         char message[1024];
-        snprintf(message, sizeof(message), "Could not change Python working directory to %s: %s",
+        snprintf(message, sizeof(message), "Could not enter Python working directory %s: %s",
                  working_directory, strerror(errno));
+        if (original_cwd_fd >= 0) close(original_cwd_fd);
         PyGILState_Release(gil);
         (*env)->ReleaseStringUTFChars(env, source_value, source);
         (*env)->ReleaseStringUTFChars(env, working_directory_value, working_directory);
@@ -187,6 +190,11 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeExecute(
 
     Py_XDECREF(result);
     Py_XDECREF(argument);
+    if (fchdir(original_cwd_fd) != 0) {
+        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG,
+                            "Could not restore app working directory: %s", strerror(errno));
+    }
+    close(original_cwd_fd);
     PyGILState_Release(gil);
     (*env)->ReleaseStringUTFChars(env, source_value, source);
     (*env)->ReleaseStringUTFChars(env, working_directory_value, working_directory);
