@@ -71,6 +71,11 @@ val preparePythonAssets = tasks.register<org.gradle.api.tasks.Sync>("preparePyth
     into(generatedPythonAssets.map { it.dir("python/lib/python3.14") })
 }
 
+val preparePythonLicense = tasks.register<org.gradle.api.tasks.Copy>("preparePythonLicense") {
+    from(layout.projectDirectory.file("../third_party/licenses/CPython-PSF-LICENSE.txt"))
+    into(generatedPythonAssets.map { it.dir("licenses") })
+}
+
 val preparePythonJniLibs = tasks.register<org.gradle.api.tasks.Sync>("preparePythonJniLibs") {
     from(File(pythonPrefix, "lib")) {
         include("*.so")
@@ -79,7 +84,7 @@ val preparePythonJniLibs = tasks.register<org.gradle.api.tasks.Sync>("preparePyt
 }
 
 tasks.named("preBuild").configure {
-    dependsOn(preparePythonAssets, preparePythonJniLibs)
+    dependsOn(preparePythonAssets, preparePythonJniLibs, preparePythonLicense)
 }
 
 dependencies {
