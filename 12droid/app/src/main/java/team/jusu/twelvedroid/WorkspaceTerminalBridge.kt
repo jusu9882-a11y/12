@@ -16,9 +16,12 @@ class WorkspaceTerminalBridge(private val context: Context) {
         val source = DocumentFile.fromTreeUri(context, treeUri)
             ?: error("The selected project folder is no longer accessible.")
         require(source.isDirectory) { "The selected project is not a folder." }
-        val target = File(File(context.filesDir, "workspaces"), stableName(treeUri.toString()))
+        val workspaceRoot = File(context.filesDir, "workspaces")
+        check(workspaceRoot.exists() || workspaceRoot.mkdirs()) { "Could not create the workspace directory." }
+        val target = File(workspaceRoot, stableName(treeUri.toString()))
         check(target.exists() || target.mkdirs()) { "Could not create the terminal project workspace." }
-        copyMissingFromProvider(source, target)
+        assertSafeLocalPath(target, workspaceRoot)
+        copyMissingFromProvider(source, target, workspaceRoot)
         return target
     }
 
@@ -29,17 +32,21 @@ class WorkspaceTerminalBridge(private val context: Context) {
         require(localRoot.isDirectory && localRoot.canonicalPath.startsWith(
             File(context.filesDir, "workspaces").canonicalPath + File.separator
         )) { "The terminal workspace path is not valid." }
-        return publishDirectory(localRoot, destination)
+        val workspaceRoot = File(context.filesDir, "workspaces")
+        assertSafeLocalPath(localRoot, workspaceRoot)
+        return publishDirectory(localRoot, destination, localRoot)
     }
 
-    private fun copyMissingFromProvider(source: DocumentFile, target: File) {
+    private fun copyMissingFromProvider(source: DocumentFile, target: File, workspaceRoot: File) {
+        assertSafeLocalPath(target, workspaceRoot)
         source.listFiles().forEach { entry ->
             val name = safeName(entry.name ?: return@forEach)
             val output = File(target, name)
+            assertSafeLocalPath(output, workspaceRoot)
             if (entry.isDirectory) {
                 if (output.exists()) require(output.isDirectory) { "Project path conflicts with a file: ${entry.name}" }
                 else check(output.mkdirs()) { "Could not create ${entry.name}." }
-                copyMissingFromProvider(entry, output)
+                copyMissingFromProvider(entry, output, workspaceRoot)
             } else if (entry.isFile && (!output.exists() ||
                     (entry.lastModified() > 0L && entry.lastModified() > output.lastModified()))) {
                 output.parentFile?.mkdirs()
@@ -55,16 +62,18 @@ class WorkspaceTerminalBridge(private val context: Context) {
         }
     }
 
-    private fun publishDirectory(source: File, destination: DocumentFile): Int {
+    private fun publishDirectory(source: File, destination: DocumentFile, workspaceRoot: File): Int {
+        assertSafeLocalPath(source, workspaceRoot)
         var count = 0
         source.listFiles()?.forEach { file ->
             if (file.isSymbolicLink()) return@forEach
+            assertSafeLocalPath(file, workspaceRoot)
             val name = safeName(file.name)
             if (file.isDirectory) {
                 val child = destination.findFile(name)?.takeIf { it.isDirectory }
                     ?: destination.createDirectory(name)
                     ?: error("Could not create project folder $name.")
-                count += publishDirectory(file, child)
+                count += publishDirectory(file, child, workspaceRoot)
             } else if (file.isFile) {
                 val existing = destination.findFile(name)
                 val target = existing ?: destination.createFile("application/octet-stream", name)
@@ -76,6 +85,17 @@ class WorkspaceTerminalBridge(private val context: Context) {
             }
         }
         return count
+    }
+
+    private fun assertSafeLocalPath(file: File, workspaceRoot: File) {
+        val root = workspaceRoot.canonicalFile
+        val candidate = file.canonicalFile
+        require(candidate.path.startsWith(root.path + File.separator)) {
+            "Workspace path escapes the private project directory."
+        }
+        require(!file.exists() || !file.isSymbolicLink()) {
+            "Symbolic links are not allowed in the terminal workspace sync."
+        }
     }
 
     private fun safeName(name: String): String {
