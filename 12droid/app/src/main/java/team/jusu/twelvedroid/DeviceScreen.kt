@@ -124,7 +124,7 @@ fun DeviceScreen() {
         usbStatus.value = "Waiting for Android's USB permission dialog…"
     }
 
-    val batteryManager = remember(context) {
+    val refreshTick = remember { mutableStateOf(0) }\n    val batteryManager = remember(context) {
         context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     }
     val connectivityManager = remember(context) {
@@ -136,10 +136,10 @@ fun DeviceScreen() {
     val sensors = remember(sensorManager) {
         sensorManager.getSensorList(Sensor.TYPE_ALL)
     }
-    val batteryPercent = remember(batteryManager) {
+    val batteryPercent = remember(batteryManager, refreshTick.value) {
         batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
-    val networkLabel = remember(connectivityManager) {
+    val networkLabel = remember(connectivityManager, refreshTick.value) {
         val network = connectivityManager.activeNetwork
         val caps = network?.let(connectivityManager::getNetworkCapabilities)
         when {
@@ -151,9 +151,9 @@ fun DeviceScreen() {
             else -> "Connected (other transport)"
         }
     }
-    val storage = remember {
+    val storage = remember(refreshTick.value) {
         val stats = StatFs(Environment.getDataDirectory().absolutePath)
-        "App device storage: ${formatBytes(stats.availableBytes)} free of ${formatBytes(stats.totalBytes)}"
+        "/data partition: ${formatBytes(stats.availableBytes)} free of ${formatBytes(stats.totalBytes)}"
     }
 
     LazyColumn(
@@ -163,7 +163,7 @@ fun DeviceScreen() {
         item {
             Text("Device communication", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "Live values read from Android system APIs. Access is limited by Android permissions and the app sandbox.",
+                "Phone details are sampled from Android system APIs. Refresh the snapshot to re-read changing values. Access is limited by Android permissions and the app sandbox.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
