@@ -254,7 +254,7 @@ private fun TwelveDroidApp() {
                             }
                         }
                     )
-                    Destination.TERMINAL -> TerminalScreen()
+                    Destination.TERMINAL -> TerminalScreen(projectRootUri = rootUriText.toUriOrNull())
                     Destination.DEVICE -> DeviceScreen()
                     Destination.FORGE -> ForgeScreen()
                 }
