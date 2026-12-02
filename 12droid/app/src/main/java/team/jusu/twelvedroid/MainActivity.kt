@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -60,7 +61,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Destination(val title: String) {
-    WORKSPACE("Workspace"), EDITOR("Editor"), TERMINAL("Terminal"), FORGE("12Forge")
+    WORKSPACE("Workspace"), EDITOR("Editor"), TERMINAL("Terminal"), DEVICE("Device"), FORGE("12Forge")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,6 +154,7 @@ private fun TwelveDroidApp() {
                                         Destination.WORKSPACE -> Icons.Default.FolderOpen
                                         Destination.EDITOR -> Icons.Default.Code
                                         Destination.TERMINAL -> Icons.Default.Terminal
+                                        Destination.DEVICE -> Icons.Default.Info
                                         Destination.FORGE -> Icons.Default.Build
                                     },
                                     contentDescription = item.title
@@ -253,6 +255,7 @@ private fun TwelveDroidApp() {
                         }
                     )
                     Destination.TERMINAL -> TerminalScreen()
+                    Destination.DEVICE -> DeviceScreen()
                     Destination.FORGE -> ForgeScreen()
                 }
             }
