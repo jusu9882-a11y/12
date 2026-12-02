@@ -59,7 +59,7 @@ The desktop app remains the full Windows/Linux IDE. 12Droid is a native Android 
 colour list       # show the eight built-in palettes
 colour 1          # Classic
 colour 2          # Matrix
-a colour 3         # Ocean
+colour 3          # Ocean
 colour 4          # Sunset
 colour 5          # Nord
 colour 6          # Dracula
