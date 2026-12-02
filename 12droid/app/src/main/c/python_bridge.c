@@ -113,6 +113,7 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeStart(
 
     if (PyRun_SimpleString(CONSOLE_BOOTSTRAP) != 0) {
         PyErr_Print();
+        PyEval_SaveThread();
         pthread_mutex_unlock(&runtime_mutex);
         throw_python_error(env, "Could not initialize the persistent Python console.");
         return;
