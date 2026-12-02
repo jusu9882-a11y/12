@@ -3,6 +3,8 @@ package team.jusu.twelvedroid
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
+import java.nio.charset.StandardCharsets
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -44,6 +46,16 @@ class ForgeCommandRunner(private val context: Context) {
     private val preferences = context.getSharedPreferences("12forge", Context.MODE_PRIVATE)
 
     fun execute(raw: String): String {
+        if (raw.startsWith("python-exec:")) {
+            val encoded = raw.substringAfter("python-exec:")
+            require(encoded.isNotBlank() && encoded.matches(Regex("[A-Za-z0-9+/=]+"))) {
+                "Invalid encoded Python command."
+            }
+            val source = String(Base64.decode(encoded, Base64.DEFAULT), StandardCharsets.UTF_8)
+            return PythonRuntime.appendContinuationMarker(PythonRuntime.execute(context, source))
+        }
+        if (raw == "python-version") return PythonRuntime.version(context)
+
         val args = raw.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val action = args.firstOrNull()?.lowercase() ?: "help"
         return when (action) {
@@ -62,6 +74,15 @@ class ForgeCommandRunner(private val context: Context) {
             }
             "info" -> {
                 val name = packageArgument(args)
+                if (name == "python") {
+                    return@when buildString {
+                        appendLine("python ${PythonRuntime.VERSION}")
+                        appendLine("Embedded CPython Android runtime (arm64-v8a).")
+                        appendLine("Native interpreter: packaged with 12Droid.")
+                        appendLine("Standard library installed: ${PythonRuntime.isInstalled(context)}")
+                        append("Runtime location: 12Forge private storage")
+                    }
+                }
                 val pkg = catalogue().firstOrNull { it.name == name }
                     ?: error("Package '$name' was not found in the verified catalogue.")
                 val installed = engine.installedPackages().firstOrNull { it.name == name }
@@ -76,6 +97,13 @@ class ForgeCommandRunner(private val context: Context) {
             }
             "install", "update" -> {
                 val name = packageArgument(args)
+                if (name == "python") {
+                    if (action == "update") error(
+                        "CPython ${PythonRuntime.VERSION} is the version packaged with this 12Droid build. Update 12Droid to update the native interpreter."
+                    )
+                    val installed = PythonRuntime.install(context)
+                    return@when "Installed embedded CPython ${PythonRuntime.VERSION} standard library at ${installed.absolutePath}. The native interpreter is included in 12Droid."
+                }
                 val pkg = catalogue().firstOrNull { it.name == name }
                     ?: error("Package '$name' was not found in the verified catalogue.")
                 val current = engine.installedPackages().firstOrNull { it.name == name }
@@ -100,8 +128,13 @@ class ForgeCommandRunner(private val context: Context) {
             }
             "remove", "uninstall" -> {
                 val name = packageArgument(args)
-                engine.remove(name)
-                "Removed $name."
+                if (name == "python") {
+                    PythonRuntime.remove(context)
+                    "Removed Python ${PythonRuntime.VERSION} runtime files."
+                } else {
+                    engine.remove(name)
+                    "Removed $name."
+                }
             }
             "refresh" -> "Verified repository catalogue: ${catalogue().size} package(s)."
             else -> error("Unknown command '$action'. Run '12forge help'.")
@@ -177,6 +210,7 @@ echo "12forge: command bridge timed out; keep 12Droid open and try again." >&2
 exit 1
 """)
         check(script.setExecutable(true, true)) { "Could not make 12forge executable." }
+        PythonCommandInstaller.install(context)
         return bin.absolutePath
     }
 }
