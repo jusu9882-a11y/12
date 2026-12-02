@@ -85,9 +85,13 @@ object PythonRuntime {
         }
     }
 
-    fun execute(context: Context, source: String): PythonExecutionResult {
+    fun execute(
+        context: Context,
+        source: String,
+        workingDirectory: String = context.filesDir.absolutePath
+    ): PythonExecutionResult {
         ensureStarted(context)
-        val result = nativeExecute(source)
+        val result = nativeExecute(source, workingDirectory)
             ?: error("The embedded Python interpreter returned no result.")
         check(result.size == 3) { "The embedded Python interpreter returned an invalid result." }
         return PythonExecutionResult(
@@ -97,11 +101,16 @@ object PythonRuntime {
         )
     }
 
-    fun executeFile(context: Context, path: String): PythonExecutionResult {
+    fun executeFile(
+        context: Context,
+        path: String,
+        workingDirectory: String = context.filesDir.absolutePath
+    ): PythonExecutionResult {
         val encoded = Base64.encodeToString(path.toByteArray(StandardCharsets.UTF_8), Base64.NO_WRAP)
         return execute(
             context,
-            "import base64, runpy; runpy.run_path(base64.b64decode('$encoded').decode('utf-8'), run_name='__main__')"
+            "import base64, runpy; runpy.run_path(base64.b64decode('$encoded').decode('utf-8'), run_name='__main__')",
+            workingDirectory
         )
     }
 
@@ -149,7 +158,7 @@ object PythonRuntime {
     }
 
     private external fun nativeStart(home: String, tempDirectory: String)
-    private external fun nativeExecute(source: String): Array<String>?
+    private external fun nativeExecute(source: String, workingDirectory: String): Array<String>?
     private external fun nativeVersion(): String
 
     internal fun appendContinuationMarker(result: PythonExecutionResult): String =
