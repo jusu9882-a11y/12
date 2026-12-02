@@ -45,7 +45,7 @@ class ForgeCommandRunner(private val context: Context) {
             "list" -> {
                 val installed = engine.installedPackages()
                 if (installed.isEmpty()) "No 12Forge packages installed."
-                else installed.joinToString("\\n") { "${it.name} ${it.version}" }
+                else installed.joinToString("\n") { "${it.name} ${it.version}" }
             }
             "search" -> {
                 val term = args.drop(1).joinToString(" ")
@@ -54,7 +54,7 @@ class ForgeCommandRunner(private val context: Context) {
                     it.name.contains(term, true) || it.description.contains(term, true)
                 }
                 if (matches.isEmpty()) "No packages match '$term'."
-                else matches.joinToString("\\n") { "${it.name} ${it.version} — ${it.description}" }
+                else matches.joinToString("\n") { "${it.name} ${it.version} — ${it.description}" }
             }
             "info" -> {
                 val name = packageArgument(args)
@@ -152,8 +152,12 @@ if [ "${'$'}#" -eq 0 ]; then
 else
   command_text="${'$'}*"
 fi
-am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \\
-  --es team.jusu.twelvedroid.extra.FORGE_COMMAND "${'$'}command_text"
+response="\$(am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \\
+  --es team.jusu.twelvedroid.extra.FORGE_COMMAND "${'$'}command_text" 2>&1)"
+printf '%s\\n' "${'$'}response"
+case "${'$'}response" in
+  *"result=0"*) exit 1 ;;
+esac
 """)
         check(script.setExecutable(true, true)) { "Could not make 12forge executable." }
         return bin.absolutePath
