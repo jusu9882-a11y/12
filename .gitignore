@@ -8,3 +8,6 @@
 *.log
 artifacts/
 TestResults/
+
+# CPython Android distribution is downloaded and SHA-256 verified by the 12Droid build.
+12droid/third_party/cpython/prefix/
