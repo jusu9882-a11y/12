@@ -34,7 +34,7 @@ class WorkspaceTerminalBridge(private val context: Context) {
         )) { "The terminal workspace path is not valid." }
         val workspaceRoot = File(context.filesDir, "workspaces")
         assertSafeLocalPath(localRoot, workspaceRoot)
-        return publishDirectory(localRoot, destination, localRoot)
+        return publishDirectory(localRoot, destination, workspaceRoot)
     }
 
     private fun copyMissingFromProvider(source: DocumentFile, target: File, workspaceRoot: File) {
