@@ -165,15 +165,10 @@ private class TerminalCallbacks(
         onStatus("Terminal emulator attached.")
         // Restore the last valid preset whenever a fresh PTY session is attached.
         session.write(
-            """if [ -r "${'}
-}HOME/.12droid-colour" ]; then
-  saved_colour="${'}
-}(cat "${'}
-}HOME/.12droid-colour")"
-  case "${'}
-}saved_colour" in
-    1|2|3|4|5|6|7|8) colour "${'}
-}saved_colour" ;;
+            """if [ -r "${'$'}HOME/.12droid-colour" ]; then
+  saved_colour="${'$'}(cat "${'$'}HOME/.12droid-colour")"
+  case "${'$'}saved_colour" in
+    1|2|3|4|5|6|7|8) colour "${'$'}saved_colour" ;;
   esac
 fi
 """
