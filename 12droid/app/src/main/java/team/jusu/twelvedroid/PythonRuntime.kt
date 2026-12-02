@@ -35,9 +35,13 @@ object PythonRuntime {
     @Synchronized
     fun install(context: Context): File {
         val root = File(context.filesDir, "12forge/runtimes/python")
+        val active = runtimeHome(context)
+        if (isInstalled(context)) return active
+        check(!libraryLoaded) {
+            "Python was already loaded in this app session. Restart 12Droid before reinstalling its runtime files."
+        }
         check(root.exists() || root.mkdirs()) { "Could not create Python runtime storage." }
         val staging = File(root, ".$VERSION.staging")
-        val active = runtimeHome(context)
         val backup = File(root, ".$VERSION.backup")
         staging.deleteRecursively()
         backup.deleteRecursively()
@@ -72,6 +76,9 @@ object PythonRuntime {
 
     @Synchronized
     fun remove(context: Context) {
+        check(!libraryLoaded) {
+            "Python is loaded in this app session. Close 12Droid and restart it before removing the runtime."
+        }
         val active = runtimeHome(context)
         if (active.exists()) {
             check(active.deleteRecursively()) { "Could not remove the Python runtime files." }
