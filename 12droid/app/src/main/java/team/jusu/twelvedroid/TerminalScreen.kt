@@ -21,15 +21,24 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import android.net.Uri
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.key
 import com.termux.terminal.TerminalSession
@@ -45,12 +54,25 @@ private data class TerminalTab(
 )
 
 @Composable
-fun RealTerminalScreen() {
+fun RealTerminalScreen(projectRootUri: Uri? = null) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("Starting local Android shell…") }
     var adbExpanded by remember { mutableStateOf(false) }
-    var controlEnabled by remember { mutableStateOf(false) }
-    var altEnabled by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var projectRootPath by remember(projectRootUri) { mutableStateOf<String?>(null) }
+    LaunchedEffect(projectRootUri) {
+        projectRootPath = projectRootUri?.let { uri ->
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    WorkspaceTerminalBridge(context.applicationContext).prepare(uri).absolutePath
+                }
+            }.onFailure { status = "Project workspace unavailable: ${it.message}" }
+                .getOrNull()
+        }
+        if (projectRootUri != null && projectRootPath != null) {
+            status = "Project workspace ready: ${File(projectRootPath!!).name}"
+        }
+    }
     val forgePath = remember(context) { ForgeEngine(context.applicationContext).executableSearchPath() }
     val devicePath = remember(context) { DeviceCommandInstaller.install(context.applicationContext) }
     val forgeCommandPath = remember(context) { ForgeCommandInstaller.install(context.applicationContext) }
@@ -59,10 +81,11 @@ fun RealTerminalScreen() {
         val callbacks = TerminalCallbacks(context) { status = it }
         val session = TerminalSession(
             "/system/bin/sh",
-            context.filesDir.absolutePath,
+            projectRootPath ?: context.filesDir.absolutePath,
             arrayOf("sh"),
             arrayOf(
                 "HOME=${context.filesDir.absolutePath}",
+                "PROJECT_DIR=${projectRootPath ?: ""}",
                 "PREFIX=${context.filesDir.absolutePath}",
                 "PATH=$forgeCommandPath:$devicePath:$forgePath:/system/bin:/system/xbin",
                 "TERM=xterm-256color",
@@ -77,7 +100,7 @@ fun RealTerminalScreen() {
         return TerminalTab(id, "Terminal $id", session, callbacks)
     }
 
-    val sessions = remember(context, forgePath, devicePath) {
+    val sessions = remember(context, forgePath, devicePath, projectRootPath) {
         mutableStateListOf(createTab(1))
     }
     var activeId by remember { mutableStateOf(1) }
@@ -130,8 +153,35 @@ fun RealTerminalScreen() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Terminal", style = MaterialTheme.typography.titleLarge)
+            Column {
+                Text("Terminal", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    projectRootPath?.let { "Project: ${File(it).name}" } ?: "Directory: app-private storage",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (projectRootUri != null) {
+                    OutlinedButton(
+                        enabled = projectRootPath != null,
+                        onClick = {
+                            val local = projectRootPath?.let(::File) ?: return@OutlinedButton
+                            status = "Publishing terminal workspace to project…"
+                            scope.launch {
+                                val result = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        WorkspaceTerminalBridge(context.applicationContext).publish(projectRootUri, local)
+                                    }
+                                }
+                                status = result.fold(
+                                    { "Synced ${it} file(s) to the selected project folder." },
+                                    { "Project sync failed: ${it.message ?: "unknown error"}" }
+                                )
+                            }
+                        }
+                    ) { Text("Sync project") }
+                }
                 OutlinedButton(onClick = { adbExpanded = !adbExpanded }) {
                     Text(if (adbExpanded) "Hide ADB" else "USB ADB")
                 }
@@ -188,8 +238,8 @@ fun RealTerminalScreen() {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            TerminalKey(if (controlEnabled) "CTRL ✓" else "CTRL") { controlEnabled = !controlEnabled; activeTab.callbacks.controlKey = controlEnabled }
-            TerminalKey(if (altEnabled) "ALT ✓" else "ALT") { altEnabled = !altEnabled; activeTab.callbacks.altKey = altEnabled }
+            TerminalKey(if (activeTab.callbacks.controlKey) "CTRL ✓" else "CTRL") { activeTab.callbacks.controlKey = !activeTab.callbacks.controlKey }
+            TerminalKey(if (activeTab.callbacks.altKey) "ALT ✓" else "ALT") { activeTab.callbacks.altKey = !activeTab.callbacks.altKey }
             TerminalKey("ESC") { activeTab.session.write("\u001b") }
             TerminalKey("TAB") { activeTab.session.write("\t") }
             TerminalKey("↑") { activeTab.session.write("\u001b[A") }
@@ -205,10 +255,10 @@ fun RealTerminalScreen() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            TerminalKey("CTRL-C") { activeTab.session.write("\u0003"); controlEnabled = false; activeTab.callbacks.controlKey = false }
-            TerminalKey("CTRL-D") { activeTab.session.write("\u0004"); controlEnabled = false; activeTab.callbacks.controlKey = false }
-            TerminalKey("CTRL-Z") { activeTab.session.write("\u001a"); controlEnabled = false; activeTab.callbacks.controlKey = false }
-            TerminalKey("CTRL-L") { activeTab.session.write("\u000c"); controlEnabled = false; activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-C") { activeTab.session.write("\u0003"); activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-D") { activeTab.session.write("\u0004"); activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-Z") { activeTab.session.write("\u001a"); activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-L") { activeTab.session.write("\u000c"); activeTab.callbacks.controlKey = false }
             TerminalKey("Keyboard") {
                 activeTab.callbacks.view?.let(::focusTerminal)
             }
@@ -227,8 +277,8 @@ private class TerminalCallbacks(
 ) : TerminalSessionClient, TerminalViewClient {
     lateinit var session: TerminalSession
     var view: TerminalView? = null
-    var controlKey: Boolean = false
-    var altKey: Boolean = false
+    var controlKey by mutableStateOf(false)
+    var altKey by mutableStateOf(false)
 
     override fun onTextChanged(changedSession: TerminalSession) {
         view?.postInvalidate()
