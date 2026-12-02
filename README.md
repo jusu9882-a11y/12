@@ -56,3 +56,18 @@ The editor's advanced language features depend on the capabilities of the separa
 ## Build profiles
 
 Use the profile selector beside **Build** to choose a project-specific configuration. Open **Profiles** to create, edit, rename, or delete profiles. Each profile stores a build configuration, an optional target platform, and additional native-tool arguments (one argument per line). Arguments are passed directly to the adapter process and are not interpreted by a shell. Profile changes are saved to the `buildProfiles` section of `12.project.json` without replacing other project settings. At least one profile must remain.
+
+### Persistent 12Droid terminal colours
+
+The Android terminal includes eight ANSI/xterm colour presets:
+
+- `colour 1` Classic
+- `colour 2` Matrix
+- `colour 3` Ocean
+- `colour 4` Sunset
+- `colour 5` Nord
+- `colour 6` Dracula
+- `colour 7` Light
+- `colour 8` Amber
+
+Use `colour list` to view the presets and `colour reset` to restore the emulator defaults. The selected preset is stored in the app-private home directory and reapplied when a new terminal session attaches. The `color` command is an alias.
