@@ -224,10 +224,10 @@ echo "  URL:            https://github.com/jusu9882-a11y/12"
 echo
 echo "BUILT-IN COMMANDS"
 for command_name in 12device 12info-background colour color 12about; do
-  if command -v "${' >/dev/null 2>&1; then
-    printf "  %-18s installed\n" "$command_name"
+  if command -v "${'$'}command_name" >/dev/null 2>&1; then
+    printf "  %-18s installed\n" "${'$'}command_name"
   else
-    printf "  %-18s not found\n" "$command_name"
+    printf "  %-18s not found\n" "${'$'}command_name"
   fi
 done
 echo
