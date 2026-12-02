@@ -39,18 +39,23 @@ fun ForgeScreen() {
     var trustedKey by remember { mutableStateOf(preferences.getString("repository_public_key", "").orEmpty()) }
     var query by remember { mutableStateOf("") }
     var catalogue by remember { mutableStateOf(emptyList<ForgePackage>()) }
-    var installed by remember { mutableStateOf(engine.installedPackages()) }
+    var installed by remember { mutableStateOf(emptyList<ForgeInstalledPackage>()) }
     var status by remember { mutableStateOf("Add a repository URL and its trusted Ed25519 public key to verify the catalogue.") }
     var busy by remember { mutableStateOf(false) }
 
-    fun runForge(message: String, action: suspend () -> String) {
+    fun <T> runForge(message: String, action: suspend () -> T, onSuccess: (T) -> Unit = {}) {
         if (busy) return
         busy = true
         status = message
         scope.launch {
             try {
-                status = withContext(Dispatchers.IO) { action() }
+                val result = withContext(Dispatchers.IO) { action() }
+                onSuccess(result)
                 installed = withContext(Dispatchers.IO) { engine.installedPackages() }
+                status = when (result) {
+                    is String -> result
+                    else -> "12Forge operation completed."
+                }
             } catch (error: Exception) {
                 status = error.message ?: "12Forge operation failed."
             } finally {
@@ -59,124 +64,132 @@ fun ForgeScreen() {
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(16.dp),
+    val filtered = catalogue.filter {
+        query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text("12Forge", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Package and toolchain manager", style = MaterialTheme.typography.labelMedium)
-        OutlinedTextField(
-            value = repository,
-            onValueChange = {
-                repository = it
-                preferences.edit().putString("repository_url", it).apply()
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Trusted HTTPS repository index") },
-            placeholder = { Text("https://packages.example/index.json") },
-            singleLine = true
-        )
-        OutlinedTextField(
-            value = trustedKey,
-            onValueChange = {
-                trustedKey = it
-                preferences.edit().putString("repository_public_key", it).apply()
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Trusted Ed25519 public key (Base64 X.509)") },
-            placeholder = { Text("Paste the repository publisher public key") },
-            minLines = 2,
-            maxLines = 3
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                enabled = !busy && repository.startsWith("https://") && trustedKey.isNotBlank(),
-                onClick = {
-                    runForge("Loading repository catalogue…") {
-                        catalogue = engine.fetchCatalogue(repository, trustedKey)
-                        "Signature verified. Loaded ${catalogue.size} package(s)."
-                    }
-                }
-            ) { Text("Refresh catalogue") }
-            TextButton(
-                enabled = !busy,
-                onClick = { installed = engine.installedPackages(); status = "Installed packages refreshed." }
-            ) { Text("Installed") }
-        }
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Search packages") },
-            singleLine = true
-        )
-        if (busy) CircularProgressIndicator()
-        Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Installed locally (${installed.size})", fontWeight = FontWeight.SemiBold)
-        if (installed.isNotEmpty()) {
-            LazyColumn(
-                modifier = Modifier.weight(1f, fill = false),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(installed, key = { it.name }) { pkg ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(pkg.name, fontWeight = FontWeight.SemiBold)
-                            Text("Version ${pkg.version}", style = MaterialTheme.typography.bodySmall)
-                            TextButton(
-                                enabled = !busy,
-                                onClick = {
-                                    runForge("Removing ${pkg.name}…") {
-                                        engine.remove(pkg.name)
-                                        "Removed ${pkg.name}."
-                                    }
-                                }
-                            ) { Text("Remove") }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("12Forge", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text("Package and toolchain manager", style = MaterialTheme.typography.labelMedium)
+                OutlinedTextField(
+                    value = repository,
+                    onValueChange = {
+                        repository = it
+                        preferences.edit().putString("repository_url", it).apply()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Trusted HTTPS repository index") },
+                    placeholder = { Text("https://packages.example/index.json") },
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = trustedKey,
+                    onValueChange = {
+                        trustedKey = it
+                        preferences.edit().putString("repository_public_key", it).apply()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Trusted Ed25519 public key (Base64 X.509)") },
+                    placeholder = { Text("Paste the repository publisher public key") },
+                    minLines = 2,
+                    maxLines = 3
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        enabled = !busy && repository.startsWith("https://") && trustedKey.isNotBlank(),
+                        onClick = {
+                            runForge(
+                                "Loading and verifying repository catalogue…",
+                                action = { engine.fetchCatalogue(repository, trustedKey) },
+                                onSuccess = { catalogue = it }
+                            )
                         }
+                    ) { Text("Refresh catalogue") }
+                    TextButton(
+                        enabled = !busy,
+                        onClick = {
+                            runForge("Refreshing installed packages…", action = { engine.installedPackages() }, onSuccess = { installed = it })
+                        }
+                    ) { Text("Installed") }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Search packages") },
+                    singleLine = true
+                )
+                if (busy) CircularProgressIndicator()
+                Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Installed locally (${installed.size})", fontWeight = FontWeight.SemiBold)
+            }
+        }
+        if (installed.isEmpty()) {
+            item { Text("No packages installed yet.", style = MaterialTheme.typography.bodySmall) }
+        } else {
+            items(installed, key = { "installed:${it.name}" }) { pkg ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(pkg.name, fontWeight = FontWeight.SemiBold)
+                        Text("Version ${pkg.version}", style = MaterialTheme.typography.bodySmall)
+                        TextButton(
+                            enabled = !busy,
+                            onClick = {
+                                runForge("Removing ${pkg.name}…", action = {
+                                    engine.remove(pkg.name)
+                                    "Removed ${pkg.name}."
+                                })
+                            }
+                        ) { Text("Remove") }
                     }
                 }
             }
         }
-        Text("Repository packages (${catalogue.size})", fontWeight = FontWeight.SemiBold)
-        val filtered = catalogue.filter {
-            query.isBlank() || it.name.contains(query, true) || it.description.contains(query, true)
-        }
+        item { Text("Repository packages (${catalogue.size})", fontWeight = FontWeight.SemiBold) }
         if (filtered.isEmpty()) {
-            Text(
-                if (catalogue.isEmpty()) "No repository configured or no catalogue loaded yet."
-                else "No packages match your search.",
-                style = MaterialTheme.typography.bodySmall
-            )
+            item {
+                Text(
+                    if (catalogue.isEmpty()) "No repository configured or no catalogue loaded yet."
+                    else "No packages match your search.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
         } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(filtered, key = { it.name }) { pkg ->
-                    val current = installed.firstOrNull { it.name == pkg.name }
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(pkg.name, fontWeight = FontWeight.SemiBold)
-                            Text("Version ${pkg.version}", style = MaterialTheme.typography.labelMedium)
-                            if (pkg.description.isNotBlank()) Text(pkg.description, style = MaterialTheme.typography.bodySmall)
-                            Button(
-                                enabled = !busy && current?.version != pkg.version,
-                                onClick = {
-                                    runForge("Verifying and installing ${pkg.name}…") {
+            items(filtered, key = { "catalogue:${it.name}" }) { pkg ->
+                val current = installed.firstOrNull { it.name == pkg.name }
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(pkg.name, fontWeight = FontWeight.SemiBold)
+                        Text("Version ${pkg.version}", style = MaterialTheme.typography.labelMedium)
+                        if (pkg.description.isNotBlank()) Text(pkg.description, style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            enabled = !busy && current?.version != pkg.version,
+                            onClick = {
+                                runForge(
+                                    "Verifying and installing ${pkg.name}…",
+                                    action = {
                                         val result = engine.install(pkg)
                                         "Installed ${result.name} ${result.version} after checksum verification."
                                     }
-                                }
-                            ) { Text(if (current == null) "Install" else "Update") }
-                        }
+                                )
+                            }
+                        ) { Text(if (current == null) "Install" else "Update") }
                     }
                 }
             }
         }
-        Text(
-            "Packages install inside 12Droid's private storage. A valid Ed25519 signature is required for every catalogue refresh. Configure the publisher public key from a trusted source. Package ZIPs are checked against signed SHA-256 hashes before installation. No root access is used.",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        item {
+            Text(
+                "Packages install inside 12Droid's private storage. A valid Ed25519 signature is required for every catalogue refresh. Configure the publisher public key from a trusted source. Package ZIPs are checked against signed SHA-256 hashes before installation. No root access is used.",
+                modifier = Modifier.padding(bottom = 20.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
