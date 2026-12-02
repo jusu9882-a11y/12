@@ -61,56 +61,65 @@ class ForgeCommandRunner(private val context: Context) {
         return when (action) {
             "help", "--help", "-h" -> help()
             "list" -> {
-                val installed = engine.installedPackages()
-                if (installed.isEmpty()) "No 12Forge packages installed."
-                else installed.joinToString("\n") { "${it.name} ${it.version}" }
+                val lines = engine.installedPackages().map { "${it.name} ${it.version}" }.toMutableList()
+                if (PythonRuntime.isInstalled(context)) lines += "python ${PythonRuntime.VERSION} (embedded)"
+                if (lines.isEmpty()) "No 12Forge packages installed."
+                else lines.joinToString("\n")
             }
             "search" -> {
                 val term = args.drop(1).joinToString(" ")
                 require(term.isNotBlank()) { "Usage: 12forge search <term>" }
-                val matches = catalogue().filter { it.name.contains(term, true) || it.description.contains(term, true) }
-                if (matches.isEmpty()) "No packages match '$term'."
-                else matches.joinToString("\n") { "${it.name} ${it.version} — ${it.description}" }
+                val matches = runCatching { catalogue() }.getOrDefault(emptyList())
+                    .filter { it.name.contains(term, true) || it.description.contains(term, true) }
+                val builtin = if (term.contains("python", true)) {
+                    listOf("python ${PythonRuntime.VERSION} — embedded CPython Android runtime")
+                } else emptyList()
+                val lines = builtin + matches.map { "${it.name} ${it.version} — ${it.description}" }
+                if (lines.isEmpty()) "No packages match '$term'."
+                else lines.joinToString("\n")
             }
             "info" -> {
                 val name = packageArgument(args)
                 if (name == "python") {
-                    return@when buildString {
+                    buildString {
                         appendLine("python ${PythonRuntime.VERSION}")
                         appendLine("Embedded CPython Android runtime (arm64-v8a).")
                         appendLine("Native interpreter: packaged with 12Droid.")
                         appendLine("Standard library installed: ${PythonRuntime.isInstalled(context)}")
                         append("Runtime location: 12Forge private storage")
                     }
-                }
-                val pkg = catalogue().firstOrNull { it.name == name }
-                    ?: error("Package '$name' was not found in the verified catalogue.")
-                val installed = engine.installedPackages().firstOrNull { it.name == name }
-                buildString {
-                    appendLine("${pkg.name} ${pkg.version}")
-                    if (pkg.description.isNotBlank()) appendLine(pkg.description)
-                    appendLine("Android ABI: ${pkg.supportedAbis.sorted().joinToString()}")
-                    appendLine("Minimum Android API: ${pkg.minAndroidApi}")
-                    append("Installed: ")
-                    append(installed?.version ?: "no")
+                } else {
+                    val pkg = catalogue().firstOrNull { it.name == name }
+                        ?: error("Package '$name' was not found in the verified catalogue.")
+                    val installed = engine.installedPackages().firstOrNull { it.name == name }
+                    buildString {
+                        appendLine("${pkg.name} ${pkg.version}")
+                        if (pkg.description.isNotBlank()) appendLine(pkg.description)
+                        appendLine("Android ABI: ${pkg.supportedAbis.sorted().joinToString()}")
+                        appendLine("Minimum Android API: ${pkg.minAndroidApi}")
+                        append("Installed: ")
+                        append(installed?.version ?: "no")
+                    }
                 }
             }
             "install", "update" -> {
                 val name = packageArgument(args)
                 if (name == "python") {
-                    if (action == "update") error(
-                        "CPython ${PythonRuntime.VERSION} is the version packaged with this 12Droid build. Update 12Droid to update the native interpreter."
-                    )
-                    val installed = PythonRuntime.install(context)
-                    return@when "Installed embedded CPython ${PythonRuntime.VERSION} standard library at ${installed.absolutePath}. The native interpreter is included in 12Droid."
-                }
-                val pkg = catalogue().firstOrNull { it.name == name }
-                    ?: error("Package '$name' was not found in the verified catalogue.")
-                val current = engine.installedPackages().firstOrNull { it.name == name }
-                if (current?.version == pkg.version) "$name ${pkg.version} is already installed."
-                else {
-                    val installed = engine.install(pkg)
-                    "Installed ${installed.name} ${installed.version}; signature and archive checksum verified."
+                    if (action == "update") {
+                        error("CPython ${PythonRuntime.VERSION} is packaged with this 12Droid build. Update 12Droid to update the native interpreter.")
+                    } else {
+                        val installed = PythonRuntime.install(context)
+                        "Installed embedded CPython ${PythonRuntime.VERSION} standard library at ${installed.absolutePath}. The native interpreter is included in 12Droid."
+                    }
+                } else {
+                    val pkg = catalogue().firstOrNull { it.name == name }
+                        ?: error("Package '$name' was not found in the verified catalogue.")
+                    val current = engine.installedPackages().firstOrNull { it.name == name }
+                    if (current?.version == pkg.version) "$name ${pkg.version} is already installed."
+                    else {
+                        val installed = engine.install(pkg)
+                        "Installed ${installed.name} ${installed.version}; signature and archive checksum verified."
+                    }
                 }
             }
             "upgrade", "update-all" -> {
