@@ -53,6 +53,7 @@ fun RealTerminalScreen() {
     var altEnabled by remember { mutableStateOf(false) }
     val forgePath = remember(context) { ForgeEngine(context.applicationContext).executableSearchPath() }
     val devicePath = remember(context) { DeviceCommandInstaller.install(context.applicationContext) }
+    val forgeCommandPath = remember(context) { ForgeCommandInstaller.install(context.applicationContext) }
 
     fun createTab(id: Int): TerminalTab {
         val callbacks = TerminalCallbacks(context) { status = it }
@@ -63,7 +64,7 @@ fun RealTerminalScreen() {
             arrayOf(
                 "HOME=${context.filesDir.absolutePath}",
                 "PREFIX=${context.filesDir.absolutePath}",
-                "PATH=$devicePath:$forgePath:/system/bin:/system/xbin",
+                "PATH=$forgeCommandPath:$devicePath:$forgePath:/system/bin:/system/xbin",
                 "TERM=xterm-256color",
                 "COLORTERM=truecolor",
                 "LANG=C.UTF-8",
