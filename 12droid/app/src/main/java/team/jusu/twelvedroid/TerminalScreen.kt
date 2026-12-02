@@ -68,6 +68,7 @@ fun RealTerminalScreen() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(status.value, style = MaterialTheme.typography.labelSmall)
+        TerminalAdbConsole()
         AndroidView(
             factory = { viewContext ->
                 TerminalView(viewContext, null).apply {
