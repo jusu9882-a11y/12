@@ -30,7 +30,58 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    ndkVersion = "27.2.12479018"
+    defaultConfig {
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DPYTHON_PREFIX_DIR=${layout.projectDirectory.dir("../third_party/cpython/prefix").asFile.absolutePath}"
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/c/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+}
+
+
+val pythonPrefix = layout.projectDirectory.dir("../third_party/cpython/prefix").asFile
+val generatedPythonAssets = layout.buildDirectory.dir("generated/pythonAssets")
+val generatedPythonJniLibs = layout.buildDirectory.dir("generated/pythonJniLibs")
+
+if (!File(pythonPrefix, "include/python3.14/Python.h").isFile ||
+    !File(pythonPrefix, "lib/libpython3.14.so").isFile) {
+    throw GradleException(
+        "The verified CPython Android prefix is missing. Run: ../scripts/bootstrap-cpython.sh"
+    )
+}
+
+android.sourceSets.getByName("main").assets.srcDir(generatedPythonAssets)
+android.sourceSets.getByName("main").jniLibs.srcDir(generatedPythonJniLibs)
+
+val preparePythonAssets = tasks.register<org.gradle.api.tasks.Sync>("preparePythonAssets") {
+    from(File(pythonPrefix, "lib/python3.14")) {
+        exclude("**/__pycache__/**")
+        eachFile {
+            if (name.endsWith(".gz") || name.endsWith("-")) name = "$name-"
+        }
+    }
+    into(generatedPythonAssets.map { it.dir("python/lib/python3.14") })
+}
+
+val preparePythonJniLibs = tasks.register<org.gradle.api.tasks.Sync>("preparePythonJniLibs") {
+    from(File(pythonPrefix, "lib")) {
+        include("*.so")
+    }
+    into(generatedPythonJniLibs.map { it.dir("arm64-v8a") })
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(preparePythonAssets, preparePythonJniLibs)
 }
 
 dependencies {
