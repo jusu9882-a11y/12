@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <Python.h>
 #include <android/log.h>
+#include <errno.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -124,7 +125,7 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeStart(
 
 JNIEXPORT jobjectArray JNICALL
 Java_team_jusu_twelvedroid_PythonRuntime_nativeExecute(
-    JNIEnv *env, jobject instance, jstring source_value
+    JNIEnv *env, jobject instance, jstring source_value, jstring working_directory_value
 ) {
     (void)instance;
     if (!runtime_started || !Py_IsInitialized()) {
@@ -133,9 +134,24 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeExecute(
     }
 
     const char *source = (*env)->GetStringUTFChars(env, source_value, NULL);
-    if (source == NULL) return NULL;
+    const char *working_directory = (*env)->GetStringUTFChars(env, working_directory_value, NULL);
+    if (source == NULL || working_directory == NULL) {
+        if (source != NULL) (*env)->ReleaseStringUTFChars(env, source_value, source);
+        if (working_directory != NULL) (*env)->ReleaseStringUTFChars(env, working_directory_value, working_directory);
+        return NULL;
+    }
 
     PyGILState_STATE gil = PyGILState_Ensure();
+    if (chdir(working_directory) != 0) {
+        char message[1024];
+        snprintf(message, sizeof(message), "Could not change Python working directory to %s: %s",
+                 working_directory, strerror(errno));
+        PyGILState_Release(gil);
+        (*env)->ReleaseStringUTFChars(env, source_value, source);
+        (*env)->ReleaseStringUTFChars(env, working_directory_value, working_directory);
+        throw_python_error(env, message);
+        return NULL;
+    }
     PyObject *main_module = PyImport_AddModule("__main__");
     PyObject *globals = main_module != NULL ? PyModule_GetDict(main_module) : NULL;
     PyObject *push = globals != NULL ? PyDict_GetItemString(globals, "_12droid_push") : NULL;
@@ -173,6 +189,7 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeExecute(
     Py_XDECREF(argument);
     PyGILState_Release(gil);
     (*env)->ReleaseStringUTFChars(env, source_value, source);
+    (*env)->ReleaseStringUTFChars(env, working_directory_value, working_directory);
     return output;
 }
 
