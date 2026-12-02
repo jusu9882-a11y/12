@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,6 +46,7 @@ private data class TerminalTab(
 fun RealTerminalScreen() {
     val context = LocalContext.current
     var status by remember { mutableStateOf("Starting Android shell…") }
+    var commandInput by remember { mutableStateOf("") }
     val forgePath = remember(context) { ForgeEngine(context.applicationContext).executableSearchPath() }
     val devicePath = remember(context) { DeviceCommandInstaller.install(context.applicationContext) }
 
@@ -59,7 +61,8 @@ fun RealTerminalScreen() {
                 "PREFIX=${context.filesDir.absolutePath}",
                 "PATH=$devicePath:$forgePath",
                 "TERM=xterm-256color",
-                "LANG=C.UTF-8"
+                "LANG=C.UTF-8",
+                "PS1=${'$'} "
             ),
             2000,
             callbacks
@@ -87,6 +90,7 @@ fun RealTerminalScreen() {
         val tab = createTab(nextId)
         sessions.add(tab)
         activeId = tab.id
+        commandInput = ""
         nextId += 1
         status = "${tab.title} started."
     }
@@ -128,9 +132,9 @@ fun RealTerminalScreen() {
         ) {
             sessions.forEach { tab ->
                 if (tab.id == activeId) {
-                    Button(onClick = { activeId = tab.id }) { Text(tab.title) }
+                    Button(onClick = { activeId = tab.id; commandInput = "" }) { Text(tab.title) }
                 } else {
-                    TextButton(onClick = { activeId = tab.id }) { Text(tab.title) }
+                    TextButton(onClick = { activeId = tab.id; commandInput = "" }) { Text(tab.title) }
                 }
                 TextButton(onClick = { closeSession(tab) }) { Text("×") }
             }
@@ -156,6 +160,26 @@ fun RealTerminalScreen() {
                     }
                 }
             )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = commandInput,
+                onValueChange = { commandInput = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Enter shell command") }
+            )
+            Button(
+                enabled = commandInput.isNotBlank(),
+                onClick = {
+                    activeTab.session.write(commandInput + "\n")
+                    commandInput = ""
+                    status = "Command sent to ${activeTab.title}."
+                }
+            ) { Text("Run") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TerminalKey("ESC") { activeTab.session.write("\u001b") }
@@ -237,7 +261,6 @@ private class TerminalCallbacks(
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
     override fun onEmulatorSet() {
         onStatus("Terminal emulator attached.")
-        // Restore the last valid preset whenever this independent PTY session attaches.
         session.write(
             """if [ -r "${'$'}HOME/.12droid-colour" ]; then
   saved_colour="${'$'}(cat "${'$'}HOME/.12droid-colour")"
