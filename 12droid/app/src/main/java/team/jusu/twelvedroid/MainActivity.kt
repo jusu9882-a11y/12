@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -167,7 +169,19 @@ private fun TwelveDroidApp() {
             }
         ) { padding ->
             Surface(Modifier.fillMaxSize().padding(padding)) {
-                when (destination) {
+                Box(Modifier.fillMaxSize()) {
+                    TerminalScreen(
+                        projectRootUri = rootUriText.toUriOrNull(),
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            if (destination != Destination.TERMINAL) {
+                                alpha = 0f
+                                scaleX = 0f
+                                scaleY = 0f
+                            }
+                        }
+                    )
+                    if (destination != Destination.TERMINAL) {
+                        when (destination) {
                     Destination.WORKSPACE -> WorkspaceScreen(
                         rootUriText = rootUriText,
                         currentUriText = currentUriText,
@@ -254,9 +268,11 @@ private fun TwelveDroidApp() {
                             }
                         }
                     )
-                    Destination.TERMINAL -> TerminalScreen(projectRootUri = rootUriText.toUriOrNull())
+                    Destination.TERMINAL -> Unit
                     Destination.DEVICE -> DeviceScreen()
                     Destination.FORGE -> ForgeScreen()
+                        }
+                    }
                 }
             }
         }
@@ -404,6 +420,6 @@ private fun EditorScreen(
 }
 
 @Composable
-private fun TerminalScreen(projectRootUri: Uri?) {
-    RealTerminalScreen(projectRootUri)
+private fun TerminalScreen(projectRootUri: Uri?, modifier: Modifier) {
+    RealTerminalScreen(projectRootUri, modifier)
 }
