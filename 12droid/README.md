@@ -7,7 +7,7 @@
 - Native Kotlin and Jetpack Compose application.
 - Workspace folder selection through Android's Storage Access Framework.
 - Persistent read/write permission for the folder explicitly selected by the user.
-- A real PTY-backed Android system shell terminal (not a Linux distribution or Termux app).
+- A real PTY-backed Android system shell terminal (not a Linux distribution or Termux app), with an embedded external-device ADB console for USB discovery, Android USB permission, RSA authorization, and real target-shell command execution.
 - `12device` terminal diagnostics (`info`, `storage`, `memory`, `processes`, and `network`) backed by actual Android shell commands; output is subject to Android app-UID permissions.
 - A Device screen backed by Android system APIs for live device identity, battery, active network transport, storage capacity, and available sensors.
 - USB host discovery through Android `UsbManager`, including the real Android per-device permission prompt, interface/endpoint descriptor inspection, and permission-gated bulk IN reads / bulk OUT writes with bounded transfer sizes. Standard ADB USB interfaces can be authenticated with a persistent RSA host key in Android Keystore and used to run explicitly submitted shell commands on the connected target.
@@ -20,7 +20,7 @@
 
 A 12Forge index uses schema 1 with a `packages` array. Each package has `name`, `version`, `description`, `url`, and `sha256`. Optional `executables` is an array of package-relative file paths (for example `["bin/tool"]`); every declared path must exist inside the extracted archive. The terminal adds the parent directories of installed declared executables to PATH. Every catalogue is accompanied by a detached raw 64-byte Ed25519 signature at `<index-url>.sig`. 12Droid verifies the exact downloaded index bytes using the configured Base64-encoded Ed25519 X.509 public key before parsing the catalogue. Obtain and verify that public key through a trusted independent channel before entering it; the key field is not a first-use trust bootstrap. Package SHA-256 values are covered by the signed index, so archive integrity and publisher authentication are checked separately.
 
-The current editor is a functional plain-text editor. Syntax highlighting, tabs, Git integration, a managed Linux root filesystem, and Android build tooling are not implemented yet. USB support discovers devices, inspects descriptors, and performs generic bulk endpoint reads/writes after permission is granted. A minimal ADB-over-USB host client supports RSA token authentication, target-side key authorization, and interactive one-shot shell commands on standard ADB USB interfaces. It is not yet physically validated across device vendors. USB control transfers, wireless ADB pairing, and non-ADB device-specific protocols remain future work. The terminal is an app-UID shell, not a root shell: Android restricts access to protected processes, private data belonging to other apps, and privileged system services. 12Forge currently has no official public package repository; users must provide a compatible HTTPS repository index until the official catalogue is published.
+The current editor is a functional plain-text editor. Syntax highlighting, tabs, Git integration, a managed Linux root filesystem, and Android build tooling are not implemented yet. USB support discovers devices, inspects descriptors, and performs generic bulk endpoint reads/writes after permission is granted. A minimal ADB-over-USB host client supports RSA token authentication, target-side key authorization, and interactive one-shot shell commands on standard ADB USB interfaces. The ADB console is available directly inside the Terminal screen as well as the Device screen. It is not yet physically validated across device vendors. USB control transfers, wireless ADB pairing, and non-ADB device-specific protocols remain future work. The terminal is an app-UID shell, not a root shell: Android restricts access to protected processes, private data belonging to other apps, and privileged system services. 12Forge currently has no official public package repository; users must provide a compatible HTTPS repository index until the official catalogue is published.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 ## Roadmap
 
 1. Finish workspace operations: create files/folders, rename, delete, search, tabs, and syntax highlighting.
-2. Implement a genuine interactive terminal and independently managed development environment.
+2. Expand the PTY terminal with terminal-native command integration, persistent sessions, and an independently managed development environment.
 3. Add Git operations and repository status/diff/commit workflows.
 4. Add Gradle/Android SDK provisioning and APK build/install workflows, with remote builds where on-device constraints require them.
 5. Add opt-in ChatGPT and Gemini connectors using a secure external MCP connection. No AI chat agent will be built into 12Droid. Connector access will require explicit user enablement, scoped permissions, and revocation.
