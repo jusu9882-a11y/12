@@ -49,3 +49,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
+
+// Robolectric downloads its Android framework JAR at test runtime rather than
+// through Gradle's normal dependency resolver. Use Maven Central's canonical
+// hostname explicitly so this fetch does not depend on repo1.maven.org routing.
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+}
