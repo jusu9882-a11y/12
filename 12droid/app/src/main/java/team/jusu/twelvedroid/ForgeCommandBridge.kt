@@ -3,24 +3,29 @@ package team.jusu.twelvedroid
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import java.io.File
 import java.util.concurrent.Executors
 
-/**
- * Private, same-UID bridge between the interactive shell and the Kotlin 12Forge engine.
- * The terminal's shell invokes this receiver with an explicit package/component broadcast.
- */
+/** Private terminal-to-engine bridge with request-specific output and exit-status files. */
 class ForgeCommandReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val pending = goAsync()
+        val requestId = intent.getStringExtra(EXTRA_REQUEST_ID).orEmpty()
+        if (!requestId.matches(Regex("[0-9]{1,20}"))) return
         val command = intent.getStringExtra(EXTRA_COMMAND).orEmpty()
+        val pending = goAsync()
         executor.execute {
+            val directory = File(context.filesDir, "12forge/commands")
             try {
-                val output = ForgeCommandRunner(context.applicationContext).execute(command)
-                pending.setResultCode(-1) // Activity.RESULT_OK
-                pending.setResultData(output)
-            } catch (error: Exception) {
-                pending.setResultCode(0) // Activity.RESULT_CANCELED
-                pending.setResultData("12forge: ${error.message ?: "operation failed"}")
+                check(directory.exists() || directory.mkdirs()) { "Could not create command result directory." }
+                val result = runCatching { ForgeCommandRunner(context.applicationContext).execute(command) }
+                val outputTemp = File(directory, "$requestId.output.tmp")
+                val statusTemp = File(directory, "$requestId.status.tmp")
+                outputTemp.writeText(result.getOrElse { "12forge: ${it.message ?: "operation failed"}" })
+                statusTemp.writeText(if (result.isSuccess) "0" else "1")
+                check(outputTemp.renameTo(File(directory, "$requestId.output"))) { "Could not publish command output." }
+                check(statusTemp.renameTo(File(directory, "$requestId.status"))) { "Could not publish command status." }
+            } catch (_: Exception) {
+                // The shell client reports a timeout if the result cannot be published.
             } finally {
                 pending.finish()
             }
@@ -29,6 +34,7 @@ class ForgeCommandReceiver : BroadcastReceiver() {
 
     companion object {
         const val EXTRA_COMMAND = "team.jusu.twelvedroid.extra.FORGE_COMMAND"
+        const val EXTRA_REQUEST_ID = "team.jusu.twelvedroid.extra.FORGE_REQUEST_ID"
         private val executor = Executors.newCachedThreadPool()
     }
 }
@@ -49,10 +55,8 @@ class ForgeCommandRunner(private val context: Context) {
             }
             "search" -> {
                 val term = args.drop(1).joinToString(" ")
-                require(term.isNotBlank()) { "Usage: 12forge search <name>" }
-                val matches = catalogue().filter {
-                    it.name.contains(term, true) || it.description.contains(term, true)
-                }
+                require(term.isNotBlank()) { "Usage: 12forge search <term>" }
+                val matches = catalogue().filter { it.name.contains(term, true) || it.description.contains(term, true) }
                 if (matches.isEmpty()) "No packages match '$term'."
                 else matches.joinToString("\n") { "${it.name} ${it.version} — ${it.description}" }
             }
@@ -62,7 +66,7 @@ class ForgeCommandRunner(private val context: Context) {
                     ?: error("Package '$name' was not found in the verified catalogue.")
                 val installed = engine.installedPackages().firstOrNull { it.name == name }
                 buildString {
-                    appendLine(pkg.name + " " + pkg.version)
+                    appendLine("${pkg.name} ${pkg.version}")
                     if (pkg.description.isNotBlank()) appendLine(pkg.description)
                     append("Installed: ")
                     append(installed?.version ?: "no")
@@ -75,8 +79,8 @@ class ForgeCommandRunner(private val context: Context) {
                 val current = engine.installedPackages().firstOrNull { it.name == name }
                 if (current?.version == pkg.version) "$name ${pkg.version} is already installed."
                 else {
-                    val result = engine.install(pkg)
-                    "Installed ${result.name} ${result.version} (catalogue signature and archive SHA-256 verified)."
+                    val installed = engine.install(pkg)
+                    "Installed ${installed.name} ${installed.version}; signature and archive checksum verified."
                 }
             }
             "upgrade", "update-all" -> {
@@ -97,28 +101,23 @@ class ForgeCommandRunner(private val context: Context) {
                 engine.remove(name)
                 "Removed $name."
             }
-            "refresh" -> {
-                val count = catalogue().size
-                "Verified repository catalogue: $count package(s)."
-            }
+            "refresh" -> "Verified repository catalogue: ${catalogue().size} package(s)."
             else -> error("Unknown command '$action'. Run '12forge help'.")
         }
     }
 
-    private fun catalogue() : List<ForgePackage> {
+    private fun catalogue(): List<ForgePackage> {
         val url = preferences.getString("repository_url", "").orEmpty()
         val key = preferences.getString("repository_public_key", "").orEmpty()
         require(url.isNotBlank() && key.isNotBlank()) {
-            "No trusted repository configured. Open 12Forge in the app and set its HTTPS index URL and Ed25519 public key."
+            "No trusted repository configured. Open 12Forge and configure its HTTPS index URL and Ed25519 public key."
         }
         return engine.fetchCatalogue(url, key)
     }
 
     private fun packageArgument(args: List<String>): String {
         val name = args.getOrNull(1).orEmpty()
-        require(name.matches(Regex("[a-z0-9][a-z0-9._+-]{0,63}"))) {
-            "A valid package name is required."
-        }
+        require(name.matches(Regex("[a-z0-9][a-z0-9._+-]{0,63}"))) { "A valid package name is required." }
         return name
     }
 
@@ -130,34 +129,50 @@ Usage:
   12forge info <package>      Show package details and install status
   12forge install <package>   Download, verify and install a package
   12forge update <package>    Update one package
-  12forge update-all          Update every installed package with a newer version
+  12forge update-all          Update installed packages
   12forge remove <package>    Remove an installed package
   12forge list                List locally installed packages
   12forge refresh             Verify and count repository packages
   12forge help                Show this help
 
-Packages run with 12Droid's Android app UID and private storage; no root access is used.
+Packages install in 12Droid's private storage. No root access is used.
 """.trimIndent()
 }
 
 object ForgeCommandInstaller {
     fun install(context: Context): String {
-        val bin = java.io.File(context.filesDir, "12forge/bin")
+        val bin = File(context.filesDir, "12forge/bin")
         check(bin.exists() || bin.mkdirs()) { "Could not create 12Forge command directory." }
-        val script = java.io.File(bin, "12forge")
+        val resultDirectory = File(context.filesDir, "12forge/commands")
+        check(resultDirectory.exists() || resultDirectory.mkdirs()) { "Could not create command result directory." }
+        val script = File(bin, "12forge")
         script.writeText("""#!/system/bin/sh
-# Same-UID, explicit-component bridge to the real Kotlin 12Forge engine.
 if [ "${'$'}#" -eq 0 ]; then
   command_text="help"
 else
   command_text="${'$'}*"
 fi
-response="\$(am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \\
-  --es team.jusu.twelvedroid.extra.FORGE_COMMAND "${'$'}command_text" 2>&1)"
-printf '%s\\n' "${'$'}response"
-case "${'$'}response" in
-  *"result=0"*) exit 1 ;;
-esac
+request_id="${'$'}${'$'}"
+result_dir="${resultDirectory.absolutePath}"
+output_file="${'$'}result_dir/${'$'}request_id.output"
+status_file="${'$'}result_dir/${'$'}request_id.status"
+rm -f "${'$'}output_file" "${'$'}status_file"
+am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \\
+  --es team.jusu.twelvedroid.extra.FORGE_COMMAND "${'$'}command_text" \\
+  --es team.jusu.twelvedroid.extra.FORGE_REQUEST_ID "${'$'}request_id" >/dev/null 2>&1
+attempt=0
+while [ "${'$'}attempt" -lt 60 ]; do
+  if [ -f "${'$'}output_file" ] && [ -f "${'$'}status_file" ]; then
+    cat "${'$'}output_file"
+    result="$(cat "${'$'}status_file")"
+    rm -f "${'$'}output_file" "${'$'}status_file"
+    exit "${'$'}result"
+  fi
+  sleep 1
+  attempt=$((attempt + 1))
+done
+echo "12forge: command bridge timed out; keep 12Droid open and try again." >&2
+exit 1
 """)
         check(script.setExecutable(true, true)) { "Could not make 12forge executable." }
         return bin.absolutePath
