@@ -88,3 +88,8 @@ colour reset      # restore terminal emulator defaults
 ```
 
 The American spelling `color` is an alias. The palette is changed in the active terminal session; the emulator's default palette is restored with `reset` or when the terminal emulator is restarted.
+
+
+## Android CI
+
+The repository's dedicated `12Droid Android CI` workflow runs the Android unit tests and assembles a debug APK with JDK 17, Gradle 8.13, and Android SDK Platform 35. On successful runs, the `12droid-debug-apk` artifact contains `app-debug.apk` for installation and device testing. The workflow is defined in `.github/workflows/12droid-android.yml`.
