@@ -52,7 +52,7 @@ fun TerminalAdbConsole() {
         devices.value = manager.deviceList.values
             .filter { client.findAdbInterface(it) != null }
             .sortedBy { it.deviceName }
-        if (selected.value?.deviceName !in devices.value.map { it.deviceName }) {
+        if (selected.value == null || devices.value.none { it.deviceName == selected.value?.deviceName }) {
             selected.value = devices.value.firstOrNull()
         }
         output.value = when {
