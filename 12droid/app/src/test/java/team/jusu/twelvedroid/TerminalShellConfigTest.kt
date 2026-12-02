@@ -17,11 +17,11 @@ class TerminalShellConfigTest {
         val contents = profile.readText()
 
         assertTrue(profile.isFile)
-        assertTrue(contents.contains("HISTFILE=\"\\$HOME/.12droid_history\""))
+        assertTrue(contents.contains("HISTFILE=\"\$HOME/.12droid_history\""))
         assertTrue(contents.contains("HISTSIZE=1000"))
         assertTrue(contents.contains("set -o emacs"))
         assertTrue(contents.contains("TWELVEDROID_CWD_FILE"))
-        assertTrue(contents.contains("PS1='\\$(pwd > \"\\$TWELVEDROID_CWD_FILE\")\\${PWD} [\\$?] \\$ '"))
+        assertTrue(contents.contains("PS1='\$(pwd > \"\$TWELVEDROID_CWD_FILE\")\${PWD} [\$?] \$ '"))
     }
 
     @Test
