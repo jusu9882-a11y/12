@@ -47,17 +47,19 @@ class ForgeCommandRunner(private val context: Context) {
 
     fun execute(raw: String): String {
         if (raw.startsWith("python-exec:")) {
-            val payload = raw.substringAfter("python-exec:").split(":", limit = 2)
+            val payload = raw.substringAfter("python-exec:")
+            val separator = payload.indexOf(':')
+            require(separator > 0) { "Invalid encoded Python command or working directory." }
+            val encodedWorkingDirectory = payload.substring(0, separator)
+            val encodedSource = payload.substring(separator + 1)
             require(
-                payload.size == 2 &&
-                    payload[0].isNotBlank() &&
-                    payload[0].matches(Regex("[A-Za-z0-9+/=]+")) &&
-                    payload[1].matches(Regex("[A-Za-z0-9+/=]*"))
+                encodedWorkingDirectory.matches(Regex("[A-Za-z0-9+/=]+")) &&
+                    encodedSource.matches(Regex("[A-Za-z0-9+/=]*"))
             ) {
                 "Invalid encoded Python command or working directory."
             }
-            val workingDirectory = String(Base64.decode(payload[0], Base64.DEFAULT), StandardCharsets.UTF_8)
-            val source = String(Base64.decode(payload[1], Base64.DEFAULT), StandardCharsets.UTF_8)
+            val workingDirectory = String(Base64.decode(encodedWorkingDirectory, Base64.DEFAULT), StandardCharsets.UTF_8)
+            val source = String(Base64.decode(encodedSource, Base64.DEFAULT), StandardCharsets.UTF_8)
             return PythonRuntime.appendContinuationMarker(
                 PythonRuntime.execute(context, source, workingDirectory)
             )
