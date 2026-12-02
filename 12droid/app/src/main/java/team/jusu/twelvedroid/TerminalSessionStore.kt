@@ -91,9 +91,7 @@ internal class TerminalSessionStore(context: Context) {
             .put("focusedId", snapshot.focusedId)
             .put("splitId", snapshot.splitId ?: -1)
             .put("nextId", snapshot.nextId)
-        check(preferences.edit().putString(SNAPSHOT_KEY, root.toString()).commit()) {
-            "Could not save terminal session metadata."
-        }
+        preferences.edit().putString(SNAPSHOT_KEY, root.toString()).apply()
     }
 
     private fun validDirectory(path: String): String? {
