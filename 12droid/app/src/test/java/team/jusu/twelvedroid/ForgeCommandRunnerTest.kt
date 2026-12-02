@@ -42,7 +42,8 @@ class ForgeCommandRunnerTest {
 
     @Test
     fun rejectsUnknownCommandInsteadOfPretendingItSucceeded() {
-        val error = runCatching { runner.execute("install python; echo unsafe") }.exceptionOrNull()
-        assertTrue(error is IllegalStateException || error is IllegalArgumentException)
+        val error = runCatching { runner.execute("nonsense") }.exceptionOrNull()
+        assertTrue(error is IllegalStateException)
+        assertTrue(error?.message.orEmpty().contains("Unknown command"))
     }
 }
