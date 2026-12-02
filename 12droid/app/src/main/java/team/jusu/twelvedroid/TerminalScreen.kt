@@ -52,7 +52,7 @@ private data class TerminalTab(
 )
 
 @Composable
-fun RealTerminalScreen(projectRootUri: Uri? = null) {
+fun RealTerminalScreen(projectRootUri: Uri? = null, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var status by remember { mutableStateOf("Starting local Android shell…") }
     var adbExpanded by remember { mutableStateOf(false) }
@@ -154,7 +154,7 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
     }
 
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+        modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
