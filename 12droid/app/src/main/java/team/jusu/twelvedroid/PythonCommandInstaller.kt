@@ -16,13 +16,13 @@ result_dir="${resultDirectory.absolutePath}"
 request_id="$$"
 output_file="$result_dir/$request_id.output"
 status_file="$result_dir/$request_id.status"
-more_marker="$(printf '\\03612DROID_PYTHON_MORE\\036')"
+more_marker="$(printf '\03612DROID_PYTHON_MORE\036')"
 
 send_python_source() {
-  encoded="$(printf '%s' "$1" | base64 | tr -d '\\r\\n')"
+  encoded="$(printf '%s' "$1" | base64 | tr -d '\r\n')"
   rm -f "$output_file" "$status_file"
-  am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \\
-    --es team.jusu.twelvedroid.extra.FORGE_COMMAND "python-exec:$encoded" \\
+  am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \
+    --es team.jusu.twelvedroid.extra.FORGE_COMMAND "python-exec:$encoded" \
     --es team.jusu.twelvedroid.extra.FORGE_REQUEST_ID "$request_id" >/dev/null 2>&1
 
   attempt=0
@@ -50,13 +50,13 @@ send_python_source() {
 
 case "$1" in
   --version|-V)
-    am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \\
-      --es team.jusu.twelvedroid.extra.FORGE_COMMAND "python-version" \\
+    am broadcast --receiver-foreground -n team.jusu.twelvedroid/.ForgeCommandReceiver \
+      --es team.jusu.twelvedroid.extra.FORGE_COMMAND "python-version" \
       --es team.jusu.twelvedroid.extra.FORGE_REQUEST_ID "$request_id" >/dev/null 2>&1
     attempt=0
     while [ "$attempt" -lt 60 ]; do
       if [ -f "$output_file" ] && [ -f "$status_file" ]; then
-        printf 'Python %s\\n' "$(cat "$output_file")"
+        printf 'Python %s\n' "$(cat "$output_file")"
         result="$(cat "$status_file")"
         rm -f "$output_file" "$status_file"
         exit "$result"
@@ -80,7 +80,7 @@ case "$1" in
       echo "Usage: python -m <module>" >&2
       exit 2
     fi
-    module64="$(printf '%s' "$2" | base64 | tr -d '\\r\\n')"
+    module64="$(printf '%s' "$2" | base64 | tr -d '\r\n')"
     source="import base64, runpy; runpy.run_module(base64.b64decode('$module64').decode('utf-8'), run_name='__main__')"
     send_python_source "$source"
     exit "$?"
@@ -94,7 +94,7 @@ case "$1" in
 esac
 
 if [ "$#" -gt 0 ]; then
-  script64="$(printf '%s' "$1" | base64 | tr -d '\\r\\n')"
+  script64="$(printf '%s' "$1" | base64 | tr -d '\r\n')"
   source="import base64, runpy, sys; _p=base64.b64decode('$script64').decode('utf-8'); sys.argv=[_p]; runpy.run_path(_p, run_name='__main__')"
   send_python_source "$source"
   exit "$?"
@@ -114,7 +114,7 @@ while :; do
     exit|exit\(\)|quit|quit\(\)) break ;;
   esac
   send_python_source "$line" || break
-  printf '\\n'
+  printf '\n'
 done
 """)
         check(script.setExecutable(true, true)) { "Could not make python executable." }
