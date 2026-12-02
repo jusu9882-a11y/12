@@ -173,6 +173,7 @@ fun DeviceScreen() {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("This phone", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { refreshTick.value++ }) { Text("Refresh phone snapshot") }
                     DeviceValue("Manufacturer", Build.MANUFACTURER)
                     DeviceValue("Model", Build.MODEL)
                     DeviceValue("Android", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
