@@ -37,13 +37,20 @@ class WorkspaceTerminalBridge(private val context: Context) {
             val name = safeName(entry.name ?: return@forEach)
             val output = File(target, name)
             if (entry.isDirectory) {
-                if (!output.exists()) check(output.mkdirs()) { "Could not create ${entry.name}." }
+                if (output.exists()) require(output.isDirectory) { "Project path conflicts with a file: ${entry.name}" }
+                else check(output.mkdirs()) { "Could not create ${entry.name}." }
                 copyMissingFromProvider(entry, output)
-            } else if (entry.isFile && !output.exists()) {
+            } else if (entry.isFile && (!output.exists() ||
+                    (entry.lastModified() > 0L && entry.lastModified() > output.lastModified()))) {
                 output.parentFile?.mkdirs()
+                val temporary = File(output.parentFile, output.name + ".12droid-sync")
                 context.contentResolver.openInputStream(entry.uri)?.use { input ->
-                    output.outputStream().use { input.copyTo(it) }
+                    temporary.outputStream().use { input.copyTo(it) }
                 } ?: error("Could not read ${entry.name}.")
+                check(temporary.renameTo(output) || run {
+                    temporary.copyTo(output, overwrite = true)
+                    temporary.delete()
+                }) { "Could not update ${entry.name} in the terminal workspace." }
             }
         }
     }
