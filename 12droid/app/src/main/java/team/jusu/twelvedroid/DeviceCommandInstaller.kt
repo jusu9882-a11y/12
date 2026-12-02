@@ -146,6 +146,39 @@ done
 echo "Terminal colour preset $choice ($name) applied."
 """
 
+        val backgroundScript = """#!/system/bin/sh
+# 12Droid project, maintainer, developer, and repository information.
+set -u
+
+echo "=================================================="
+echo "                 12DROID"
+echo "       Android IDE and development terminal"
+echo "=================================================="
+echo
+echo "PROJECT INFORMATION"
+echo "  Product:       12Droid"
+echo "  Parent project: 12"
+echo "  Purpose:       Native Android IDE and development terminal"
+echo "  Platform:      Android"
+echo
+echo "ORGANIZATION"
+echo "  Company:       JTT (JUSU TECH TEAM)"
+echo "  Founder:       FRANCIS JUSU"
+echo "  Maintainer:    FRANCIS JUSU"
+echo "  Developer:     FRANCIS JUSU"
+echo "  Contact:       jusufrancis08@gmail.com"
+echo
+echo "GIT / SOURCE CODE"
+echo "  Hosting:       GitHub"
+echo "  Repository:    jusu9882-a11y/12"
+echo "  URL:           https://github.com/jusu9882-a11y/12"
+echo "  Source:        Open-source project repository"
+echo
+echo "12Droid is developed as part of the JUSU TECH TEAM (JTT) project."
+echo "For source code, issues, and project updates, visit the repository above."
+echo "=================================================="
+""" 
+
         fun installExecutable(name: String, contents: String) {
             val file = File(bin, name)
             if (!file.exists() || file.readText() != contents) file.writeText(contents)
@@ -155,6 +188,7 @@ echo "Terminal colour preset $choice ($name) applied."
         }
 
         installExecutable("12device", deviceScript)
+        installExecutable("12info-background", backgroundScript)
         installExecutable("colour", colourScript)
         installExecutable("color", colourScript)
         return bin.absolutePath
