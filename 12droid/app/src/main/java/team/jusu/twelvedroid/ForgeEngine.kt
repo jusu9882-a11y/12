@@ -1,6 +1,7 @@
 package team.jusu.twelvedroid
 
 import android.content.Context
+import android.os.Build
 import android.util.Base64
 import org.json.JSONObject
 import java.io.BufferedInputStream
@@ -21,7 +22,9 @@ data class ForgePackage(
     val description: String,
     val downloadUrl: String,
     val sha256: String,
-    val executablePaths: List<String> = emptyList()
+    val executablePaths: List<String> = emptyList(),
+    val supportedAbis: Set<String> = setOf("any"),
+    val minAndroidApi: Int = 26
 )
 
 data class ForgeInstalledPackage(
@@ -77,7 +80,16 @@ class ForgeEngine(context: Context) {
                 ?.let { paths -> (0 until paths.length()).map { paths.getString(it) } }
                 ?: emptyList()
             executables.forEach { validateRelativePath(it) }
-            ForgePackage(name, version, item.optString("description"), resolved, checksum, executables)
+            val abis = item.optJSONArray("abis")?.let { values ->
+                (0 until values.length()).map { values.getString(it) }.toSet()
+            } ?: setOf("any")
+            require(abis.isNotEmpty() && abis.all { it == "any" || ABI.matches(it) }) {
+                "Invalid Android ABI declaration for $name."
+            }
+            require("any" !in abis || abis.size == 1) { "The any ABI cannot be combined with specific ABIs for $name." }
+            val minApi = item.optInt("min_android_api", 26)
+            require(minApi in 26..100) { "Invalid minimum Android API for $name." }
+            ForgePackage(name, version, item.optString("description"), resolved, checksum, executables, abis, minApi)
         }.also { list ->
             require(list.map { it.name }.distinct().size == list.size) { "Repository contains duplicate package names." }
         }
@@ -139,6 +151,7 @@ class ForgeEngine(context: Context) {
         }?.sortedBy { it.name } ?: emptyList()
 
     fun install(pkg: ForgePackage): ForgeInstalledPackage {
+        validateCompatibility(pkg, Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT)
         require(NAME.matches(pkg.name)) { "Invalid package name." }
         require(VERSION.matches(pkg.version)) { "Invalid package version." }
         require(SHA256.matches(pkg.sha256)) { "Invalid package checksum." }
@@ -169,6 +182,8 @@ class ForgeEngine(context: Context) {
                 JSONObject()
                     .put("name", pkg.name)
                     .put("version", pkg.version)
+                    .put("abis", org.json.JSONArray(pkg.supportedAbis.sorted()))
+                    .put("min_android_api", pkg.minAndroidApi)
                     .put("executables", org.json.JSONArray(pkg.executablePaths))
                     .toString()
             )
@@ -185,6 +200,25 @@ class ForgeEngine(context: Context) {
             archive.delete()
             extracted.deleteRecursively()
             if (backup.exists() && !target.exists()) backup.renameTo(target)
+        }
+    }
+
+    internal fun validateCompatibility(
+        pkg: ForgePackage,
+        deviceAbis: List<String>,
+        androidApi: Int
+    ) {
+        require(pkg.minAndroidApi in 26..100) { "Invalid minimum Android API for ${pkg.name}." }
+        require(pkg.supportedAbis.isNotEmpty() &&
+            pkg.supportedAbis.all { it == "any" || ABI.matches(it) } &&
+            ("any" !in pkg.supportedAbis || pkg.supportedAbis.size == 1)) {
+            "Invalid Android ABI declaration for ${pkg.name}."
+        }
+        require(androidApi >= pkg.minAndroidApi) {
+            "${pkg.name} requires Android API ${pkg.minAndroidApi}; this device provides API $androidApi."
+        }
+        require("any" in pkg.supportedAbis || deviceAbis.any { it in pkg.supportedAbis }) {
+            "${pkg.name} does not support this device ABI. Package supports: ${pkg.supportedAbis.sorted().joinToString()}; device supports: ${deviceAbis.joinToString()}."
         }
     }
 
@@ -326,6 +360,7 @@ class ForgeEngine(context: Context) {
         private val NAME = Regex("[a-z0-9][a-z0-9._+-]{0,63}")
         private val VERSION = Regex("[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}")
         private val SHA256 = Regex("[a-f0-9]{64}")
+        private val ABI = Regex("(armeabi-v7a|arm64-v8a|x86|x86_64|riscv64)")
         private const val MAX_INDEX_BYTES = 2 * 1024 * 1024
         private const val MAX_SIGNATURE_BYTES = 128
         private const val ED25519_OID = "1.3.101.112"
