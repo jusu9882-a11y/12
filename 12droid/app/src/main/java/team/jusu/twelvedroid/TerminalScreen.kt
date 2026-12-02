@@ -158,12 +158,12 @@ fun RealTerminalScreen() {
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TerminalKey("ESC") { activeTab.session.write("\\u001b") }
-            TerminalKey("TAB") { activeTab.session.write("\\t") }
-            TerminalKey("CTRL-C") { activeTab.session.write("\\u0003") }
-            TerminalKey("CTRL-D") { activeTab.session.write("\\u0004") }
-            TerminalKey("↑") { activeTab.session.write("\\u001b[A") }
-            TerminalKey("↓") { activeTab.session.write("\\u001b[B") }
+            TerminalKey("ESC") { activeTab.session.write("\u001b") }
+            TerminalKey("TAB") { activeTab.session.write("\t") }
+            TerminalKey("CTRL-C") { activeTab.session.write("\u0003") }
+            TerminalKey("CTRL-D") { activeTab.session.write("\u0004") }
+            TerminalKey("↑") { activeTab.session.write("\u001b[A") }
+            TerminalKey("↓") { activeTab.session.write("\u001b[B") }
         }
     }
 }
