@@ -13,7 +13,11 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
+import android.hardware.usb.UsbEndpoint
+import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,7 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import java.util.Locale
+import java.util.Locale\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.launch\nimport kotlinx.coroutines.withContext
 
 private const val USB_PERMISSION_ACTION = "team.jusu.twelvedroid.USB_PERMISSION"
 
@@ -187,28 +192,11 @@ fun DeviceScreen() {
             }
         }
         items(usbRows.value, key = { it.device.deviceId }) { row ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(row.device.deviceName, style = MaterialTheme.typography.titleSmall)
-                    Text(row.description, style = MaterialTheme.typography.bodySmall)
-                    Text("Class ${row.device.deviceClass} • Subclass ${row.device.deviceSubclass}")
-                    if (row.granted) {
-                        Text("Android USB permission granted", color = MaterialTheme.colorScheme.primary)
-                        (0 until row.device.interfaceCount).map(row.device::getInterface).forEach { usbInterface ->
-                            Text(
-                                "Interface ${usbInterface.id}: class ${usbInterface.interfaceClass}, " +
-                                    "subclass ${usbInterface.interfaceSubclass}, endpoints ${usbInterface.endpointCount}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Text("Enumeration is active. Data transfer support is the next USB layer.")
-                    } else {
-                        TextButton(onClick = { requestUsbPermission(row.device) }) {
-                            Text("Request Android USB permission")
-                        }
-                    }
-                }
-            }
+            UsbDeviceCard(
+                row = row,
+                usbManager = usbManager,
+                onRequestPermission = { requestUsbPermission(row.device) }
+            )
         }
         if (sensors.isNotEmpty()) {
             item { Text("Available sensors", style = MaterialTheme.typography.titleMedium) }
@@ -240,4 +228,166 @@ private fun formatBytes(bytes: Long): String {
         index++
     }
     return String.format(Locale.ROOT, "%.1f %s", size, units[index])
+}
+
+
+@Composable
+private fun UsbDeviceCard(
+    row: UsbDeviceRow,
+    usbManager: UsbManager,
+    onRequestPermission: () -> Unit
+) {
+    val device = row.device
+    val scope = rememberCoroutineScope()
+    val transferStatus = remember(device.deviceId) { mutableStateOf("No USB data transfer has been attempted.") }
+    val hexInput = remember(device.deviceId) { mutableStateOf("48 65 6C 6C 6F 0A") }
+    val endpoints = remember(device.deviceId) {
+        (0 until device.interfaceCount).flatMap { interfaceIndex ->
+            val usbInterface = device.getInterface(interfaceIndex)
+            (0 until usbInterface.endpointCount).map { endpointIndex ->
+                usbInterface to usbInterface.getEndpoint(endpointIndex)
+            }
+        }
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(device.deviceName, style = MaterialTheme.typography.titleSmall)
+            Text(row.description, style = MaterialTheme.typography.bodySmall)
+            Text("Class ${device.deviceClass} • Subclass ${device.deviceSubclass}")
+            if (!row.granted) {
+                TextButton(onClick = onRequestPermission) { Text("Request Android USB permission") }
+            } else {
+                Text("USB permission granted", color = MaterialTheme.colorScheme.primary)
+                if (endpoints.isEmpty()) {
+                    Text("This device exposes no USB interfaces.")
+                }
+                endpoints.forEachIndexed { index, pair ->
+                    val usbInterface = pair.first
+                    val endpoint = pair.second
+                    val direction = if (endpoint.direction == UsbConstants.USB_DIR_IN) "IN" else "OUT"
+                    val type = when (endpoint.type) {
+                        UsbConstants.USB_ENDPOINT_XFER_BULK -> "bulk"
+                        UsbConstants.USB_ENDPOINT_XFER_INT -> "interrupt"
+                        UsbConstants.USB_ENDPOINT_XFER_CONTROL -> "control"
+                        UsbConstants.USB_ENDPOINT_XFER_ISOC -> "isochronous"
+                        else -> "unknown"
+                    }
+                    Text(
+                        "Interface ${usbInterface.id} • endpoint 0x${endpoint.address.toString(16).uppercase(Locale.ROOT)} " +
+                            "• $direction • $type • max packet ${endpoint.maxPacketSize}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK) {
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    transferStatus.value = "Reading USB endpoint…"
+                                    val result = runCatching {
+                                        withContext(Dispatchers.IO) {
+                                            performUsbBulkRead(usbManager, device, usbInterface, endpoint)
+                                        }
+                                    }
+                                    transferStatus.value = result.fold(
+                                        onSuccess = { it },
+                                        onFailure = { "USB read failed: ${it.message ?: "unknown error"}" }
+                                    )
+                                }
+                            },
+                            enabled = endpoint.direction == UsbConstants.USB_DIR_IN
+                        ) { Text("Read bulk IN") }
+                        if (endpoint.direction == UsbConstants.USB_DIR_OUT) {
+                            OutlinedTextField(
+                                value = hexInput.value,
+                                onValueChange = { hexInput.value = it },
+                                label = { Text("Bytes to send (hex)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            TextButton(onClick = {
+                                val payload = runCatching { parseHexBytes(hexInput.value) }
+                                if (payload.isFailure) {
+                                    transferStatus.value = "Invalid hex input: ${payload.exceptionOrNull()?.message}"
+                                } else {
+                                    scope.launch {
+                                        transferStatus.value = "Sending USB data…"
+                                        val result = runCatching {
+                                            withContext(Dispatchers.IO) {
+                                                performUsbBulkWrite(
+                                                    usbManager, device, usbInterface, endpoint,
+                                                    payload.getOrThrow()
+                                                )
+                                            }
+                                        }
+                                        transferStatus.value = result.fold(
+                                            onSuccess = { it },
+                                            onFailure = { "USB write failed: ${it.message ?: "unknown error"}" }
+                                        )
+                                    }
+                                }
+                            }) { Text("Send bytes") }
+                        }
+                    }
+                    if (index != endpoints.lastIndex) androidx.compose.material3.HorizontalDivider()
+                }
+                Text(
+                    "Bulk transfers use this device's own USB protocol. Sending arbitrary bytes may have device-specific effects.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(transferStatus.value, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+private fun performUsbBulkRead(
+    manager: UsbManager,
+    device: UsbDevice,
+    usbInterface: UsbInterface,
+    endpoint: UsbEndpoint
+): String {
+    val connection = manager.openDevice(device) ?: error("Android could not open this USB device.")
+    try {
+        check(connection.claimInterface(usbInterface, true)) { "Could not claim USB interface ${usbInterface.id}." }
+        val buffer = ByteArray(4096)
+        val count = connection.bulkTransfer(endpoint, buffer, buffer.size, 1500)
+        check(count >= 0) { "USB read timed out or the device returned an error." }
+        val hex = buffer.copyOf(count).joinToString(" ") { "%02X".format(Locale.ROOT, it.toInt() and 0xff) }
+        return "Read $count byte(s): ${if (hex.isEmpty()) "(empty)" else hex}"
+    } finally {
+        runCatching { connection.releaseInterface(usbInterface) }
+        connection.close()
+    }
+}
+
+private fun performUsbBulkWrite(
+    manager: UsbManager,
+    device: UsbDevice,
+    usbInterface: UsbInterface,
+    endpoint: UsbEndpoint,
+    payload: ByteArray
+): String {
+    require(payload.isNotEmpty()) { "Enter at least one byte." }
+    require(payload.size <= 16 * 1024) { "A single USB write is limited to 16 KiB." }
+    val connection = manager.openDevice(device) ?: error("Android could not open this USB device.")
+    try {
+        check(connection.claimInterface(usbInterface, true)) { "Could not claim USB interface ${usbInterface.id}." }
+        val count = connection.bulkTransfer(endpoint, payload, payload.size, 2000)
+        check(count >= 0) { "USB write failed or timed out." }
+        return "USB device accepted $count of ${payload.size} byte(s)."
+    } finally {
+        runCatching { connection.releaseInterface(usbInterface) }
+        connection.close()
+    }
+}
+
+private fun parseHexBytes(value: String): ByteArray {
+    val tokens = value.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+    require(tokens.isNotEmpty()) { "No bytes supplied." }
+    require(tokens.size <= 16 * 1024) { "A single USB write is limited to 16 KiB." }
+    require(tokens.all { it.matches(Regex("[0-9A-Fa-f]{2}")) }) {
+        "Use two hexadecimal digits per byte, separated by spaces."
+    }
+    return tokens.map { it.toInt(16).toByte() }.toByteArray()
 }
