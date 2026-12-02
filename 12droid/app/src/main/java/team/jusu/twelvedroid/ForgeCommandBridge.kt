@@ -68,6 +68,8 @@ class ForgeCommandRunner(private val context: Context) {
                 buildString {
                     appendLine("${pkg.name} ${pkg.version}")
                     if (pkg.description.isNotBlank()) appendLine(pkg.description)
+                    appendLine("Android ABI: ${pkg.supportedAbis.sorted().joinToString()}")
+                    appendLine("Minimum Android API: ${pkg.minAndroidApi}")
                     append("Installed: ")
                     append(installed?.version ?: "no")
                 }
