@@ -51,6 +51,7 @@ class WorkspaceTerminalBridge(private val context: Context) {
                     (entry.lastModified() > 0L && entry.lastModified() > output.lastModified()))) {
                 output.parentFile?.mkdirs()
                 val temporary = File(output.parentFile, output.name + ".12droid-sync")
+                assertSafeLocalPath(temporary, workspaceRoot)
                 context.contentResolver.openInputStream(entry.uri)?.use { input ->
                     temporary.outputStream().use { input.copyTo(it) }
                 } ?: error("Could not read ${entry.name}.")
