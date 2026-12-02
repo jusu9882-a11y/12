@@ -361,7 +361,8 @@ private fun UsbDeviceCard(
                                     }
                                 }
                                 adbStatus.value = result.fold(
-                                    onSuccess = { "ADB completed.\\n" + it },
+                                    onSuccess = { "ADB completed.
+" + it },
                                     onFailure = { "ADB failed: ${it.message ?: "unknown error"}" }
                                 )
                             }
