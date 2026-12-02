@@ -12,7 +12,7 @@ import org.robolectric.RuntimeEnvironment
 class TerminalShellConfigTest {
     @Test
     fun writesInteractiveHistoryAndPromptConfiguration() {
-        val context = RuntimeEnvironment.getApplication<Context>()
+        val context = RuntimeEnvironment.getApplication()
 
         val profile = TerminalShellConfig.ensure(context)
         val contents = profile.readText()
