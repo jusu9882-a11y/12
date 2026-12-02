@@ -20,7 +20,7 @@ class ForgeSignatureTest {
         signer.update(index, 0, index.size)
         val signature = signer.generateSignature()
         val spki = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo(
-            org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.edec.EdECObjectIdentifiers.id_Ed25519),
+            org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.ASN1ObjectIdentifier("1.3.101.112")),
             privateKey.generatePublicKey().encoded
         )
         val key = android.util.Base64.encodeToString(spki.encoded, android.util.Base64.NO_WRAP)
@@ -36,7 +36,7 @@ class ForgeSignatureTest {
         signer.update(index, 0, index.size)
         val signature = signer.generateSignature()
         val spki = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo(
-            org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.edec.EdECObjectIdentifiers.id_Ed25519),
+            org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.ASN1ObjectIdentifier("1.3.101.112")),
             privateKey.generatePublicKey().encoded
         )
         val key = android.util.Base64.encodeToString(spki.encoded, android.util.Base64.NO_WRAP)
