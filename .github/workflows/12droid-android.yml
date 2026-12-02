@@ -45,11 +45,36 @@ jobs:
 
       - name: Install Android SDK Platform 35
         run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
           yes | sdkmanager --licenses
 
-      - name: Run unit tests
-        run: gradle --no-daemon testDebugUnitTest
+      - name: Download and verify official CPython 3.14.10 Android ARM64 runtime
+        run: bash ./scripts/bootstrap-cpython.sh
+
+      - name: Run unit tests with Robolectric dependency retry
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log_file="/tmp/12droid-unit-tests-${attempt}.log"
+            echo "Unit-test attempt ${attempt}/3"
+            gradle --no-daemon --stacktrace testDebugUnitTest 2>&1 | tee "${log_file}"
+            status=${PIPESTATUS[0]}
+            if [ "${status}" -eq 0 ]; then
+              exit 0
+            fi
+
+            # Robolectric resolves android-all at test runtime. Transient
+            # Maven/network failures can affect the entire test suite before
+            # any test code runs, so retry those failures as well as HTTP 429.
+            if ! grep -Eqi 'MavenArtifactFetcher|android-all|HTTP 429|status code 429|Too Many Requests|UnknownHostException|ConnectException|SocketTimeoutException|Connection reset|timed out' "${log_file}" || [ "${attempt}" -eq 3 ]; then
+              exit "${status}"
+            fi
+
+            delay=$((attempt * 20))
+            echo "Robolectric/Maven dependency fetch failed; retrying in ${delay}s."
+            sleep "${delay}"
+          done
 
       - name: Assemble debug APK
         run: gradle --no-daemon assembleDebug

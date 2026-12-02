@@ -288,8 +288,12 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-      - name: Install Android SDK platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK platform and native build tools
+        run: |
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          yes | sdkmanager --licenses
+      - name: Download and verify official CPython 3.14.10 Android ARM64 runtime
+        run: bash 12droid/scripts/bootstrap-cpython.sh
       - name: Run 12Droid unit tests
         run: gradle -p 12droid :app:testDebugUnitTest
       - name: Assemble 12Droid debug APK
