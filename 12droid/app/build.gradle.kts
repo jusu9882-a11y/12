@@ -15,6 +15,12 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                arguments += "-DPYTHON_PREFIX_DIR=${layout.projectDirectory.dir("../third_party/cpython/prefix").asFile.absolutePath}"
+            }
+        }
     }
 
     buildTypes {
@@ -31,14 +37,6 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     ndkVersion = "27.2.12479018"
-    defaultConfig {
-        ndk { abiFilters += "arm64-v8a" }
-        externalNativeBuild {
-            cmake {
-                arguments += "-DPYTHON_PREFIX_DIR=${layout.projectDirectory.dir("../third_party/cpython/prefix").asFile.absolutePath}"
-            }
-        }
-    }
     externalNativeBuild {
         cmake {
             path = file("src/main/c/CMakeLists.txt")
