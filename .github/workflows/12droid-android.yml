@@ -48,8 +48,24 @@ jobs:
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses
 
-      - name: Run unit tests
-        run: gradle --no-daemon testDebugUnitTest
+      - name: Run unit tests (retry Maven Central rate limits)
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            log_file="/tmp/12droid-unit-tests-${attempt}.log"
+            echo "Unit-test attempt ${attempt}/3"
+            gradle --no-daemon testDebugUnitTest 2>&1 | tee "${log_file}"
+            status=${PIPESTATUS[0]}
+            if [ "${status}" -eq 0 ]; then
+              exit 0
+            fi
+            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "${log_file}" || [ "${attempt}" -eq 3 ]; then
+              exit "${status}"
+            fi
+            echo "Maven Central rate-limited dependency downloads; waiting 30 seconds before retry."
+            sleep 30
+          done
 
       - name: Assemble debug APK
         run: gradle --no-daemon assembleDebug
