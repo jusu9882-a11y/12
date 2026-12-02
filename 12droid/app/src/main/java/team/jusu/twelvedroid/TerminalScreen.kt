@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,8 +47,10 @@ private data class TerminalTab(
 @Composable
 fun RealTerminalScreen() {
     val context = LocalContext.current
-    var status by remember { mutableStateOf("Starting Android shell…") }
-    var commandInput by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Starting local Android shell…") }
+    var adbExpanded by remember { mutableStateOf(false) }
+    var controlEnabled by remember { mutableStateOf(false) }
+    var altEnabled by remember { mutableStateOf(false) }
     val forgePath = remember(context) { ForgeEngine(context.applicationContext).executableSearchPath() }
     val devicePath = remember(context) { DeviceCommandInstaller.install(context.applicationContext) }
 
@@ -59,8 +63,9 @@ fun RealTerminalScreen() {
             arrayOf(
                 "HOME=${context.filesDir.absolutePath}",
                 "PREFIX=${context.filesDir.absolutePath}",
-                "PATH=$devicePath:$forgePath",
+                "PATH=$devicePath:$forgePath:/system/bin:/system/xbin",
                 "TERM=xterm-256color",
+                "COLORTERM=truecolor",
                 "LANG=C.UTF-8",
                 "PS1=${'$'} "
             ),
@@ -86,11 +91,17 @@ fun RealTerminalScreen() {
         }
     }
 
+    fun focusTerminal(view: TerminalView) {
+        view.isFocusableInTouchMode = true
+        view.requestFocus()
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(view, SHOW_IMPLICIT)
+    }
+
     fun addSession() {
         val tab = createTab(nextId)
         sessions.add(tab)
         activeId = tab.id
-        commandInput = ""
         nextId += 1
         status = "${tab.title} started."
     }
@@ -111,44 +122,51 @@ fun RealTerminalScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Terminal", style = MaterialTheme.typography.headlineSmall)
-            Button(onClick = ::addSession) { Text("+ New") }
+            Text("Terminal", style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = { adbExpanded = !adbExpanded }) {
+                    Text(if (adbExpanded) "Hide ADB" else "USB ADB")
+                }
+                Button(onClick = ::addSession) { Text("+ New") }
+            }
         }
-        Text(
-            "Local Android shell • each tab runs its own independent shell process",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             sessions.forEach { tab ->
                 if (tab.id == activeId) {
-                    Button(onClick = { activeId = tab.id; commandInput = "" }) { Text(tab.title) }
+                    Button(onClick = { activeId = tab.id }) { Text(tab.title) }
                 } else {
-                    TextButton(onClick = { activeId = tab.id; commandInput = "" }) { Text(tab.title) }
+                    TextButton(onClick = { activeId = tab.id }) { Text(tab.title) }
                 }
                 TextButton(onClick = { closeSession(tab) }) { Text("×") }
             }
         }
-        Text(status, style = MaterialTheme.typography.labelSmall)
-        TerminalAdbConsole()
+
+        if (adbExpanded) {
+            TerminalAdbConsole()
+        }
+
         key(activeTab.id) {
             AndroidView(
                 factory = { viewContext ->
                     TerminalView(viewContext, null).apply {
                         setTerminalViewClient(activeTab.callbacks)
-                        setTextSize(13)
+                        setTextSize(14)
+                        isFocusable = true
+                        isFocusableInTouchMode = true
                         attachSession(activeTab.session)
                         activeTab.callbacks.view = this
+                        post { focusTerminal(this) }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -161,33 +179,38 @@ fun RealTerminalScreen() {
                 }
             )
         }
+
+        Text(status, style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            OutlinedTextField(
-                value = commandInput,
-                onValueChange = { commandInput = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text("Enter shell command") }
-            )
-            Button(
-                enabled = commandInput.isNotBlank(),
-                onClick = {
-                    activeTab.session.write(commandInput + "\n")
-                    commandInput = ""
-                    status = "Command sent to ${activeTab.title}."
-                }
-            ) { Text("Run") }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TerminalKey(if (controlEnabled) "CTRL ✓" else "CTRL") { controlEnabled = !controlEnabled }
+            TerminalKey(if (altEnabled) "ALT ✓" else "ALT") { altEnabled = !altEnabled }
             TerminalKey("ESC") { activeTab.session.write("\u001b") }
             TerminalKey("TAB") { activeTab.session.write("\t") }
-            TerminalKey("CTRL-C") { activeTab.session.write("\u0003") }
-            TerminalKey("CTRL-D") { activeTab.session.write("\u0004") }
             TerminalKey("↑") { activeTab.session.write("\u001b[A") }
             TerminalKey("↓") { activeTab.session.write("\u001b[B") }
+            TerminalKey("←") { activeTab.session.write("\u001b[D") }
+            TerminalKey("→") { activeTab.session.write("\u001b[C") }
+            TerminalKey("HOME") { activeTab.session.write("\u001b[H") }
+            TerminalKey("END") { activeTab.session.write("\u001b[F") }
+            TerminalKey("PGUP") { activeTab.session.write("\u001b[5~") }
+            TerminalKey("PGDN") { activeTab.session.write("\u001b[6~") }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            TerminalKey("CTRL-C") { activeTab.session.write("\u0003"); controlEnabled = false }
+            TerminalKey("CTRL-D") { activeTab.session.write("\u0004"); controlEnabled = false }
+            TerminalKey("CTRL-Z") { activeTab.session.write("\u001a"); controlEnabled = false }
+            TerminalKey("CTRL-L") { activeTab.session.write("\u000c"); controlEnabled = false }
+            TerminalKey("Keyboard") {
+                activeTab.callbacks.view?.let(::focusTerminal)
+            }
         }
     }
 }
@@ -245,7 +268,13 @@ private class TerminalCallbacks(
     }
 
     override fun onScale(scale: Float): Float = scale.coerceIn(0.75f, 2.0f)
-    override fun onSingleTapUp(e: MotionEvent) { view?.requestFocus() }
+    override fun onSingleTapUp(e: MotionEvent) {
+        view?.requestFocus()
+        view?.let {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            imm.showSoftInput(it, SHOW_IMPLICIT)
+        }
+    }
     override fun shouldBackButtonBeMappedToEscape(): Boolean = true
     override fun shouldEnforceCharBasedInput(): Boolean = true
     override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
@@ -260,7 +289,7 @@ private class TerminalCallbacks(
     override fun readFnKey(): Boolean = false
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
     override fun onEmulatorSet() {
-        onStatus("Terminal emulator attached.")
+        onStatus("Local shell ready. Tap the terminal and type; use the keyboard key row for terminal controls.")
         session.write(
             """if [ -r "${'$'}HOME/.12droid-colour" ]; then
   saved_colour="${'$'}(cat "${'$'}HOME/.12droid-colour")"
