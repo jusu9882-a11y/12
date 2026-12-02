@@ -50,6 +50,37 @@ class ForgeSignatureTest {
         assertTrue(error is IllegalStateException)
     }
 
+
+    @Test
+    fun rejectsNonEd25519PublicKey() {
+        val index = """{"schema":1,"packages":[]}""".toByteArray()
+        val error = try {
+            invoke("verifyIndexSignature", index, ByteArray(64), "not-base64")
+            null
+        } catch (e: InvocationTargetException) {
+            e.targetException
+        }
+        assertTrue(error is IllegalArgumentException)
+    }
+
+    @Test
+    fun rejectsIncorrectSignatureLength() {
+        val index = """{"schema":1,"packages":[]}""".toByteArray()
+        val privateKey = org.bouncycastle.crypto.params.Ed25519PrivateKeyParameters(ByteArray(32) { it.toByte() }, 0)
+        val spki = org.bouncycastle.asn1.x509.SubjectPublicKeyInfo(
+            org.bouncycastle.asn1.x509.AlgorithmIdentifier(org.bouncycastle.asn1.ASN1ObjectIdentifier("1.3.101.112")),
+            privateKey.generatePublicKey().encoded
+        )
+        val key = android.util.Base64.encodeToString(spki.encoded, android.util.Base64.NO_WRAP)
+        val error = try {
+            invoke("verifyIndexSignature", index, ByteArray(63), key)
+            null
+        } catch (e: InvocationTargetException) {
+            e.targetException
+        }
+        assertTrue(error is IllegalArgumentException)
+    }
+
     private fun invoke(name: String, vararg args: Any?) {
         val method = engine.javaClass.declaredMethods.first { it.name == name && it.parameterTypes.size == args.size }
         method.isAccessible = true
