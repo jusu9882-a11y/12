@@ -181,7 +181,12 @@ echo "=================================================="
 
         val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
         val appVersion = packageInfo.versionName ?: "unknown"
-        val appVersionCode = packageInfo.longVersionCode.toString()
+        val appVersionCode = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            packageInfo.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            packageInfo.versionCode.toLong()
+        }.toString()
         val aboutScript = """#!/system/bin/sh
 # 12Droid About command. Version values are supplied by the installed app.
 set -u
