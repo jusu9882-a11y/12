@@ -82,11 +82,14 @@ class ForgeCommandRunner(private val context: Context) {
                 val builtin = if (term.contains("python", true)) {
                     listOf("python ${PythonRuntime.VERSION} — embedded CPython Android runtime")
                 } else emptyList()
-                val matches = if (builtin.isNotEmpty()) {
+                val available = if (builtin.isNotEmpty()) {
                     runCatching { catalogue() }.getOrDefault(emptyList())
                 } else {
                     catalogue()
-                }.filter { it.name.contains(term, true) || it.description.contains(term, true) }
+                }
+                val matches = available.filter {
+                    it.name.contains(term, true) || it.description.contains(term, true)
+                }
                 val lines = builtin + matches.map { "${it.name} ${it.version} — ${it.description}" }
                 if (lines.isEmpty()) "No packages match '$term'."
                 else lines.joinToString("\n")
