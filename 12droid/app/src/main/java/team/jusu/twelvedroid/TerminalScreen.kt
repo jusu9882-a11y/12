@@ -170,16 +170,19 @@ fun RealTerminalScreen(projectRootUri: Uri? = null, modifier: Modifier = Modifie
         sessionStore.deleteWorkingDirectory(tab.id)
         sessions.remove(tab)
         if (splitId == tab.id) splitId = null
-        if (focusedId == tab.id) focusedId = activeId
         if (sessions.isEmpty()) {
             val replacement = createTab(nextId, projectRootPath ?: context.filesDir.absolutePath)
             sessions.add(replacement)
             activeId = replacement.id
+            focusedId = replacement.id
             nextId += 1
             status = "Started a fresh terminal session."
-        } else if (activeId == tab.id) {
-            activeId = sessions.last().id
-            status = "Switched to ${sessions.last().title}."
+        } else {
+            if (activeId == tab.id) {
+                activeId = sessions.last().id
+                status = "Switched to ${sessions.last().title}."
+            }
+            if (focusedId == tab.id) focusedId = activeId
         }
     }
 
