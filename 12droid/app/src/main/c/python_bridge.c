@@ -76,8 +76,9 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeStart(
     PyConfig_InitPythonConfig(&config);
     config.parse_argv = 0;
     config.install_signal_handlers = 0;
+    char *python_argv[] = {""};
+    PyStatus status = PyConfig_SetBytesArgv(&config, 1, python_argv);
     wchar_t *home_wide = Py_DecodeLocale(home_utf8, NULL);
-    PyStatus status;
     if (home_wide == NULL) {
         PyConfig_Clear(&config);
         (*env)->ReleaseStringUTFChars(env, home_value, home_utf8);
@@ -87,7 +88,9 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeStart(
         return;
     }
 
-    status = PyConfig_SetString(&config, &config.home, home_wide);
+    if (!PyStatus_Exception(status)) {
+        status = PyConfig_SetString(&config, &config.home, home_wide);
+    }
     PyMem_RawFree(home_wide);
     if (!PyStatus_Exception(status)) {
         status = Py_InitializeFromConfig(&config);
