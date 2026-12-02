@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,7 +49,8 @@ private data class TerminalTab(
     val id: Int,
     val title: String,
     val session: TerminalSession,
-    val callbacks: TerminalCallbacks
+    val callbacks: TerminalCallbacks,
+    val workingDirectory: String
 )
 
 @Composable
@@ -75,43 +77,70 @@ fun RealTerminalScreen(projectRootUri: Uri? = null, modifier: Modifier = Modifie
     val devicePath = remember(context) { DeviceCommandInstaller.install(context.applicationContext) }
     val forgeCommandPath = remember(context) { ForgeCommandInstaller.install(context.applicationContext) }
     val shellRc = remember(context) { TerminalShellConfig.ensure(context.applicationContext) }
-    var activeId by remember { mutableStateOf(1) }
-    var focusedId by remember { mutableStateOf(1) }
-    var splitId by remember { mutableStateOf<Int?>(null) }
+    val sessionStore = remember(context) { TerminalSessionStore(context.applicationContext) }
+    val restored = remember(context) { sessionStore.load(context.filesDir.absolutePath) }
+    var activeId by remember { mutableStateOf(restored.activeId) }
+    var focusedId by remember { mutableStateOf(restored.focusedId) }
+    var splitId by remember { mutableStateOf<Int?>(restored.splitId) }
 
-    fun createTab(id: Int): TerminalTab {
+    fun createTab(id: Int, workingDirectory: String): TerminalTab {
         val callbacks = TerminalCallbacks(context, { status = it }) { focusedId = id }
         val session = TerminalSession(
             "/system/bin/sh",
-            projectRootPath ?: context.filesDir.absolutePath,
+            workingDirectory,
             arrayOf("sh"),
             arrayOf(
                 "HOME=${context.filesDir.absolutePath}",
                 "ENV=${shellRc.absolutePath}",
                 "HISTFILE=${File(context.filesDir, ".12droid_history").absolutePath}",
                 "HISTSIZE=1000",
+                "TWELVEDROID_SESSION_ID=$id",
+                "TWELVEDROID_CWD_FILE=${sessionStore.workingDirectoryFile(id).absolutePath}",
                 "PROJECT_DIR=${projectRootPath ?: ""}",
                 "PREFIX=${context.filesDir.absolutePath}",
                 "PATH=$forgeCommandPath:$devicePath:$forgePath:/system/bin:/system/xbin",
                 "TERM=xterm-256color",
                 "COLORTERM=truecolor",
                 "LANG=C.UTF-8",
-                "PS1=${'$'} "
+                "PS1=$ "
             ),
             2000,
             callbacks
         )
         callbacks.session = session
-        return TerminalTab(id, "Terminal $id", session, callbacks)
+        return TerminalTab(id, "Terminal $id", session, callbacks, workingDirectory)
     }
 
     val sessions = remember(context, forgePath, devicePath, projectRootPath) {
-        mutableStateListOf(createTab(1))
+        mutableStateListOf<TerminalTab>().apply {
+            restored.sessions.forEach { saved ->
+                val fallback = projectRootPath ?: context.filesDir.absolutePath
+                add(createTab(saved.id, sessionStore.resolveWorkingDirectory(saved.id, saved.workingDirectory, fallback)))
+            }
+        }
     }
-    var nextId by remember { mutableStateOf(2) }
+    var nextId by remember { mutableStateOf(restored.nextId) }
     val activeTab = sessions.firstOrNull { it.id == activeId } ?: sessions.first()
     val splitTab = splitId?.let { id -> sessions.firstOrNull { it.id == id && it.id != activeTab.id } }
     val focusedTab = sessions.firstOrNull { it.id == focusedId } ?: activeTab
+
+    SideEffect {
+        sessionStore.save(
+            TerminalWorkspaceMetadata(
+                sessions = sessions.map { tab ->
+                    TerminalSessionMetadata(
+                        id = tab.id,
+                        title = tab.title,
+                        workingDirectory = sessionStore.readWorkingDirectory(tab.id, tab.workingDirectory)
+                    )
+                },
+                activeId = activeId,
+                focusedId = focusedId,
+                splitId = splitId,
+                nextId = nextId
+            )
+        )
+    }
 
     DisposableEffect(sessions) {
         onDispose {
@@ -129,7 +158,7 @@ fun RealTerminalScreen(projectRootUri: Uri? = null, modifier: Modifier = Modifie
     }
 
     fun addSession() {
-        val tab = createTab(nextId)
+        val tab = createTab(nextId, projectRootPath ?: context.filesDir.absolutePath)
         sessions.add(tab)
         activeId = tab.id
         nextId += 1
@@ -138,11 +167,12 @@ fun RealTerminalScreen(projectRootUri: Uri? = null, modifier: Modifier = Modifie
 
     fun closeSession(tab: TerminalTab) {
         if (tab.session.pid > 0) tab.session.finishIfRunning()
+        sessionStore.deleteWorkingDirectory(tab.id)
         sessions.remove(tab)
         if (splitId == tab.id) splitId = null
         if (focusedId == tab.id) focusedId = activeId
         if (sessions.isEmpty()) {
-            val replacement = createTab(nextId)
+            val replacement = createTab(nextId, projectRootPath ?: context.filesDir.absolutePath)
             sessions.add(replacement)
             activeId = replacement.id
             nextId += 1
@@ -195,7 +225,7 @@ fun RealTerminalScreen(projectRootUri: Uri? = null, modifier: Modifier = Modifie
                 }
                 OutlinedButton(onClick = {
                     if (splitTab != null) splitId = null else {
-                        val other = sessions.firstOrNull { it.id != activeTab.id } ?: createTab(nextId).also {
+                        val other = sessions.firstOrNull { it.id != activeTab.id } ?: createTab(nextId, projectRootPath ?: context.filesDir.absolutePath).also {
                             sessions.add(it)
                             nextId += 1
                         }
