@@ -171,7 +171,8 @@ class ForgeCommandRunner(private val context: Context) {
 Usage:
   12forge search <term>       Search the verified repository
   12forge info <package>      Show package details and install status
-  12forge install <package>   Download, verify and install a package
+  12forge install <package>   Install a package or activate built-in Python
+  12forge install python      Activate embedded CPython 3.14.10 (ARM64)
   12forge update <package>    Update one package
   12forge update-all          Update installed packages
   12forge remove <package>    Remove an installed package
@@ -179,7 +180,8 @@ Usage:
   12forge refresh             Verify and count repository packages
   12forge help                Show this help
 
-Packages install in 12Droid's private storage. No root access is used.
+Python is embedded in 12Droid; its standard library is activated in private storage.
+Other packages install from a verified HTTPS repository. No root access is used.
 """.trimIndent()
 }
 
