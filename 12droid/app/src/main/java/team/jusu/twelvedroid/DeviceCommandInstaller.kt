@@ -179,6 +179,52 @@ echo "For source code, issues, and project updates, visit the repository above."
 echo "=================================================="
 """ 
 
+        val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        val appVersion = packageInfo.versionName ?: "unknown"
+        val appVersionCode = packageInfo.longVersionCode.toString()
+        val aboutScript = """#!/system/bin/sh
+# 12Droid About command. Version values are supplied by the installed app.
+set -u
+
+echo "=================================================="
+echo "                    12ABOUT"
+echo "=================================================="
+echo "12Droid - Android development environment"
+echo
+echo "APPLICATION"
+echo "  App name:       12Droid"
+echo "  Package:        ${context.packageName}"
+echo "  Version:        $appVersion"
+echo "  Version code:   $appVersionCode"
+echo "  Android:        $(getprop ro.build.version.release 2>/dev/null || echo unknown)"
+echo "  API level:      $(getprop ro.build.version.sdk 2>/dev/null || echo unknown)"
+echo
+echo "ORGANIZATION"
+echo "  Company:        JTT (JUSU TECH TEAM)"
+echo "  Founder:        FRANCIS JUSU"
+echo "  Developer:      FRANCIS JUSU"
+echo "  Maintainer:     FRANCIS JUSU"
+echo "  Contact:        jusufrancis08@gmail.com"
+echo
+echo "SOURCE CODE"
+echo "  Git hosting:    GitHub"
+echo "  Repository:     jusu9882-a11y/12"
+echo "  URL:            https://github.com/jusu9882-a11y/12"
+echo
+echo "BUILT-IN COMMANDS"
+for command_name in 12device 12info-background colour color 12about; do
+  if command -v "$command_name" >/dev/null 2>&1; then
+    printf "  %-18s installed\\n" "$command_name"
+  else
+    printf "  %-18s not found\\n" "$command_name"
+  fi
+done
+echo
+echo "For source code, issue tracking, and project updates, visit:"
+echo "https://github.com/jusu9882-a11y/12"
+echo "=================================================="
+"""
+ 
         fun installExecutable(name: String, contents: String) {
             val file = File(bin, name)
             if (!file.exists() || file.readText() != contents) file.writeText(contents)
@@ -189,6 +235,7 @@ echo "=================================================="
 
         installExecutable("12device", deviceScript)
         installExecutable("12info-background", backgroundScript)
+        installExecutable("12about", aboutScript)
         installExecutable("colour", colourScript)
         installExecutable("color", colourScript)
         return bin.absolutePath
