@@ -47,12 +47,15 @@ class ForgeCommandRunner(private val context: Context) {
 
     fun execute(raw: String): String {
         if (raw.startsWith("python-exec:")) {
-            val encoded = raw.substringAfter("python-exec:")
-            require(encoded.isNotBlank() && encoded.matches(Regex("[A-Za-z0-9+/=]+"))) {
-                "Invalid encoded Python command."
+            val payload = raw.substringAfter("python-exec:").split(":", limit = 2)
+            require(payload.size == 2 && payload.all { it.isNotBlank() && it.matches(Regex("[A-Za-z0-9+/=]+")) }) {
+                "Invalid encoded Python command or working directory."
             }
-            val source = String(Base64.decode(encoded, Base64.DEFAULT), StandardCharsets.UTF_8)
-            return PythonRuntime.appendContinuationMarker(PythonRuntime.execute(context, source))
+            val workingDirectory = String(Base64.decode(payload[0], Base64.DEFAULT), StandardCharsets.UTF_8)
+            val source = String(Base64.decode(payload[1], Base64.DEFAULT), StandardCharsets.UTF_8)
+            return PythonRuntime.appendContinuationMarker(
+                PythonRuntime.execute(context, source, workingDirectory)
+            )
         }
         if (raw == "python-version") return PythonRuntime.version(context)
 
