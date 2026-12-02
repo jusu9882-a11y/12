@@ -64,7 +64,7 @@ python
 
 You can also run a Python script by passing its path to `python script.py`. The interactive console keeps interpreter state between entered lines while the 12Droid app process remains alive. The runtime's native `libpython` is shipped in the app for ARM64; `12forge install python` stages the matching standard library and runtime files in app-private storage. Updating the native CPython version currently requires a new 12Droid build.
 
-**Not yet supported:** `pip`, Android wheel resolution/installation, native extension builds, Python debugger integration, and Python project/editor integration. Do not install Linux wheels or use Linux Python binaries on Android. Run `gradle connectedDebugAndroidTest` from `12droid/app` with an ARM64 Android device connected to execute the CPython REPL and script smoke tests. Physical-device testing is still required.
+**Not yet supported:** `pip`, Android wheel resolution/installation, native extension builds, bridging Python's `input()`/stdin to the terminal, Python debugger integration, and Python project/editor integration. Do not install Linux wheels or use Linux Python binaries on Android. Run `gradle connectedDebugAndroidTest` from `12droid/app` with an ARM64 Android device connected to execute the CPython REPL and script smoke tests. Physical-device testing is still required.
 
 ## Roadmap
 
