@@ -40,7 +40,7 @@ The current editor is a functional plain-text editor. Syntax highlighting, edito
 From this directory, with the Android SDK, NDK, CMake, and Gradle 8.13 installed:
 
 ```sh
-./scripts/bootstrap-cpython.sh
+bash ./scripts/bootstrap-cpython.sh
 cd app
 gradle testDebugUnitTest assembleDebug
 ```
