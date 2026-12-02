@@ -194,7 +194,7 @@ fun DeviceScreen() {
                     Text("Class ${row.device.deviceClass} • Subclass ${row.device.deviceSubclass}")
                     if (row.granted) {
                         Text("Android USB permission granted", color = MaterialTheme.colorScheme.primary)
-                        row.device.interfaces.forEach { usbInterface ->
+                        (0 until row.device.interfaceCount).map(row.device::getInterface).forEach { usbInterface ->
                             Text(
                                 "Interface ${usbInterface.id}: class ${usbInterface.interfaceClass}, " +
                                     "subclass ${usbInterface.interfaceSubclass}, endpoints ${usbInterface.endpointCount}",
