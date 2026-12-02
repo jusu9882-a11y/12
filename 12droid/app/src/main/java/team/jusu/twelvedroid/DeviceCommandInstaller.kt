@@ -153,6 +153,7 @@ echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
+# Report 12Droid identity, project metadata, and available built-in commands.
 # 12Droid project, maintainer, developer, and repository information.
 set -u
 
