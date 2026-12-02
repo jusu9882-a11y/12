@@ -48,7 +48,12 @@ class ForgeCommandRunner(private val context: Context) {
     fun execute(raw: String): String {
         if (raw.startsWith("python-exec:")) {
             val payload = raw.substringAfter("python-exec:").split(":", limit = 2)
-            require(payload.size == 2 && payload.all { it.isNotBlank() && it.matches(Regex("[A-Za-z0-9+/=]+")) }) {
+            require(
+                payload.size == 2 &&
+                    payload[0].isNotBlank() &&
+                    payload[0].matches(Regex("[A-Za-z0-9+/=]+")) &&
+                    payload[1].matches(Regex("[A-Za-z0-9+/=]*"))
+            ) {
                 "Invalid encoded Python command or working directory."
             }
             val workingDirectory = String(Base64.decode(payload[0], Base64.DEFAULT), StandardCharsets.UTF_8)
