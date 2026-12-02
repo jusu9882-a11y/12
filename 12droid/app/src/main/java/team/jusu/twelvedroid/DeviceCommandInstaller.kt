@@ -130,7 +130,8 @@ case "${'$'}choice" in
     printf '\033]104;\007\033]110\007\033]111\007'
     echo "Terminal colours restored to emulator defaults."
     exit 0
-    ;;  *)
+    ;;
+  *)
     echo "Usage: colour <1-8|list|reset>"
     echo "Run 'colour list' to see the available presets."
     exit 2
