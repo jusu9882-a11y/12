@@ -115,7 +115,7 @@ object PythonRuntime {
     }
 
     fun version(context: Context): String {
-        if (!isInstalled(context)) return "Python $VERSION (not installed)"
+        if (!isInstalled(context)) return "$VERSION (not installed)"
         ensureStarted(context)
         return nativeVersion()
     }
