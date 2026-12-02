@@ -31,6 +31,17 @@
 
 12Forge packages are Android packages, not desktop Linux archives. Native payloads must target Android/Bionic and declare supported ABIs and minimum Android API. Installation must reject incompatible packages before downloading or activating them. Package indexes are signed; archives are checksum-verified and extracted into app-private storage. Runtime packages must include required native dependencies and license notices.
 
+### Python runtime integration
+
+Python on Android must run embedded inside the 12Droid app process. Android does not provide a system-wide Python executable or a normal console process model. The official CPython Android distribution supplies a prefix containing the interpreter library and standard library; integration requires the matching `libpython` and external native libraries, extraction of the standard-library assets to app-private storage, and a C/JNI bridge using the CPython embedding API.
+
+Therefore:
+- 12Forge installs and versions the Android runtime payload; it must not treat a desktop Linux `python` binary as an executable.
+- A native JNI bridge initializes the embedded interpreter with its extracted Python home and provides script, module and command execution.
+- The terminal's `python` launcher connects to a persistent runtime session so the interactive REPL retains interpreter state. It must not fake a REPL by evaluating each line in a fresh process.
+- Standard output, standard error, exit status, working directory, arguments and cancellation are routed through the IDE task/session layer.
+- Python package installation must accept Android-compatible wheels for the device ABI and API level; Linux wheels are not compatible. Native extensions require Android builds and their dependencies.
+
 A runtime is not considered available merely because a catalogue entry exists. It is ready only after its real interpreter/compiler, launcher, libraries, terminal integration and representative execution tests pass on the target ABI.
 
 ## Implementation status at this point
