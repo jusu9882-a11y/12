@@ -38,7 +38,8 @@ data class ForgeInstalledPackage(
  *
  * Repository index format:
  * {"schema":1,"packages":[{"name":"...","version":"...","description":"...",
- * "url":"packages/example.zip","sha256":"64 lowercase hex characters"}]}
+ * "url":"packages/example.zip","sha256":"64 lowercase hex characters",
+ * "abis":["arm64-v8a"],"min_android_api":26}]}
  *
  * Package archives are ZIP files. All extraction is staged, checksum-verified,
  * size-limited, and path-checked before the active installation is replaced.
