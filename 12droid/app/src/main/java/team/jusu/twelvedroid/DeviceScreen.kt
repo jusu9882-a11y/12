@@ -124,7 +124,8 @@ fun DeviceScreen() {
         usbStatus.value = "Waiting for Android's USB permission dialog…"
     }
 
-    val refreshTick = remember { mutableStateOf(0) }\n    val batteryManager = remember(context) {
+    val refreshTick = remember { mutableStateOf(0) }
+    val batteryManager = remember(context) {
         context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     }
     val connectivityManager = remember(context) {
