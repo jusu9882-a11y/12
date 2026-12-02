@@ -9,6 +9,7 @@
 - Persistent read/write permission for the folder explicitly selected by the user.
 - A real PTY-backed Android system shell terminal (not a Linux distribution or Termux app), with an embedded external-device ADB console for USB discovery, Android USB permission, RSA authorization, and real target-shell command execution.
 - `12device` terminal diagnostics (`info`, `storage`, `memory`, `processes`, and `network`) backed by actual Android shell commands; output is subject to Android app-UID permissions.
+- Terminal colour presets available as `colour 1` through `colour 8` (also `color`), with `colour list` and `colour reset`; presets change the live terminal palette using standard xterm colour sequences.
 - A Device screen backed by Android system APIs for live device identity, battery, active network transport, storage capacity, and available sensors.
 - USB host discovery through Android `UsbManager`, including the real Android per-device permission prompt, interface/endpoint descriptor inspection, and permission-gated bulk IN reads / bulk OUT writes with bounded transfer sizes. Standard ADB USB interfaces can be authenticated with a persistent RSA host key in Android Keystore and used to run explicitly submitted shell commands on the connected target.
 - 12Forge package manager foundation: configurable HTTPS catalogue (saved locally), package search, install/update/remove, SHA-256 archive verification, staged activation, guarded ZIP extraction, and optional executable manifests.
@@ -51,3 +52,20 @@ The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 ## Relationship to desktop 12
 
 The desktop app remains the full Windows/Linux IDE. 12Droid is a native Android companion sharing compatible project formats where practical; it does not attempt to run desktop Avalonia UI on Android.
+
+## Terminal colour commands
+
+```sh
+colour list       # show the eight built-in palettes
+colour 1          # Classic
+colour 2          # Matrix
+a colour 3         # Ocean
+colour 4          # Sunset
+colour 5          # Nord
+colour 6          # Dracula
+colour 7          # Light
+colour 8          # Amber
+colour reset      # restore terminal emulator defaults
+```
+
+The American spelling `color` is an alias. The palette is changed in the active terminal session; the emulator's default palette is restored with `reset` or when the terminal emulator is restarted.
