@@ -48,23 +48,29 @@ jobs:
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
           yes | sdkmanager --licenses
 
-      - name: Run unit tests (retry Maven Central rate limits)
+      - name: Run unit tests with Robolectric dependency retry
         shell: bash
         run: |
           set -o pipefail
           for attempt in 1 2 3; do
             log_file="/tmp/12droid-unit-tests-${attempt}.log"
             echo "Unit-test attempt ${attempt}/3"
-            gradle --no-daemon testDebugUnitTest 2>&1 | tee "${log_file}"
+            gradle --no-daemon --stacktrace testDebugUnitTest 2>&1 | tee "${log_file}"
             status=${PIPESTATUS[0]}
             if [ "${status}" -eq 0 ]; then
               exit 0
             fi
-            if ! grep -Eqi 'HTTP 429|status code 429|Too Many Requests' "${log_file}" || [ "${attempt}" -eq 3 ]; then
+
+            # Robolectric resolves android-all at test runtime. Transient
+            # Maven/network failures can affect the entire test suite before
+            # any test code runs, so retry those failures as well as HTTP 429.
+            if ! grep -Eqi 'MavenArtifactFetcher|android-all|HTTP 429|status code 429|Too Many Requests|UnknownHostException|ConnectException|SocketTimeoutException|Connection reset|timed out' "${log_file}" || [ "${attempt}" -eq 3 ]; then
               exit "${status}"
             fi
-            echo "Maven Central rate-limited dependency downloads; waiting 30 seconds before retry."
-            sleep 30
+
+            delay=$((attempt * 20))
+            echo "Robolectric/Maven dependency fetch failed; retrying in ${delay}s."
+            sleep "${delay}"
           done
 
       - name: Assemble debug APK
@@ -74,5 +80,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: 12droid-debug-apk
-          path: 12droid/app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
