@@ -94,7 +94,8 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
                 "TERM=xterm-256color",
                 "COLORTERM=truecolor",
                 "LANG=C.UTF-8",
-                "PS1=${'            ),
+                "PS1=\${PWD} [\$?] \$ "
+            ),
             2000,
             callbacks
         )
