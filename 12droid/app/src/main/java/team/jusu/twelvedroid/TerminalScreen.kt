@@ -161,5 +161,17 @@ private class TerminalCallbacks(
     override fun readShiftKey(): Boolean = false
     override fun readFnKey(): Boolean = false
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
-    override fun onEmulatorSet() { onStatus("Terminal emulator attached.") }
+    override fun onEmulatorSet() {
+        onStatus("Terminal emulator attached.")
+        // Restore the last valid preset whenever a fresh PTY session is attached.
+        session.write(
+            """if [ -r "${'$'}HOME/.12droid-colour" ]; then
+  saved_colour="${'$'}(cat "${'$'}HOME/.12droid-colour")"
+  case "${'$'}saved_colour" in
+    1|2|3|4|5|6|7|8) colour "${'$'}saved_colour" ;;
+  esac
+fi
+"""
+        )
+    }
 }
