@@ -118,6 +118,11 @@ while :; do
 done
 """)
         check(script.setExecutable(true, true)) { "Could not make python executable." }
+        listOf("python3", "python3.14").forEach { alias ->
+            val aliasScript = File(bin, alias)
+            aliasScript.writeText(script.readText())
+            check(aliasScript.setExecutable(true, true)) { "Could not make $alias executable." }
+        }
         return script
     }
 }
