@@ -187,8 +187,8 @@ fun RealTerminalScreen() {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            TerminalKey(if (controlEnabled) "CTRL ✓" else "CTRL") { controlEnabled = !controlEnabled }
-            TerminalKey(if (altEnabled) "ALT ✓" else "ALT") { altEnabled = !altEnabled }
+            TerminalKey(if (controlEnabled) "CTRL ✓" else "CTRL") { controlEnabled = !controlEnabled; activeTab.callbacks.controlKey = controlEnabled }
+            TerminalKey(if (altEnabled) "ALT ✓" else "ALT") { altEnabled = !altEnabled; activeTab.callbacks.altKey = altEnabled }
             TerminalKey("ESC") { activeTab.session.write("\u001b") }
             TerminalKey("TAB") { activeTab.session.write("\t") }
             TerminalKey("↑") { activeTab.session.write("\u001b[A") }
@@ -204,10 +204,10 @@ fun RealTerminalScreen() {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            TerminalKey("CTRL-C") { activeTab.session.write("\u0003"); controlEnabled = false }
-            TerminalKey("CTRL-D") { activeTab.session.write("\u0004"); controlEnabled = false }
-            TerminalKey("CTRL-Z") { activeTab.session.write("\u001a"); controlEnabled = false }
-            TerminalKey("CTRL-L") { activeTab.session.write("\u000c"); controlEnabled = false }
+            TerminalKey("CTRL-C") { activeTab.session.write("\u0003"); controlEnabled = false; activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-D") { activeTab.session.write("\u0004"); controlEnabled = false; activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-Z") { activeTab.session.write("\u001a"); controlEnabled = false; activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-L") { activeTab.session.write("\u000c"); controlEnabled = false; activeTab.callbacks.controlKey = false }
             TerminalKey("Keyboard") {
                 activeTab.callbacks.view?.let(::focusTerminal)
             }
@@ -226,6 +226,8 @@ private class TerminalCallbacks(
 ) : TerminalSessionClient, TerminalViewClient {
     lateinit var session: TerminalSession
     var view: TerminalView? = null
+    var controlKey: Boolean = false
+    var altKey: Boolean = false
 
     override fun onTextChanged(changedSession: TerminalSession) {
         view?.postInvalidate()
@@ -283,8 +285,8 @@ private class TerminalCallbacks(
     override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean = false
     override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean = false
     override fun onLongPress(event: MotionEvent): Boolean = false
-    override fun readControlKey(): Boolean = false
-    override fun readAltKey(): Boolean = false
+    override fun readControlKey(): Boolean = controlKey
+    override fun readAltKey(): Boolean = altKey
     override fun readShiftKey(): Boolean = false
     override fun readFnKey(): Boolean = false
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
