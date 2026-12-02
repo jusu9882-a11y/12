@@ -26,12 +26,14 @@ Example manifest:
       "name": "example-tool",
       "version": "1.0.0",
       "description": "Example Android command-line tool",
+      "abis": ["arm64-v8a"],
+      "min_android_api": 26,
       "executables": ["bin/example-tool"]
     }
 
 Every executable path must name a real file inside the package directory. Paths that escape the package directory and symlinks are rejected. Executable files are marked executable by the Android installer.
 
-Compatibility requirement: package contents must run on Android/Bionic and the target device ABI. Native binaries should be built and tested for each supported ABI (initial target: arm64-v8a). Do not upload desktop Linux binaries as Android packages. Include required runtime libraries and document licenses/notices.
+Compatibility is enforced before installation. Set `abis` to one or more of `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`, or `riscv64`; use only `["any"]` for architecture-independent content. Set `min_android_api` to the minimum Android API level (26 or newer). Older manifests default to `["any"]` and API 26 for backward compatibility. Native binaries must be built for Android/Bionic and every declared ABI, and tested on matching devices. Do not upload desktop Linux binaries as Android packages. Include required runtime libraries and document licenses/notices.
 
 ## 4. Build and sign the repository
 
