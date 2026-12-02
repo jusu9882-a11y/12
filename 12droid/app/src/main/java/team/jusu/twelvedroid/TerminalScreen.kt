@@ -75,10 +75,11 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
     val forgeCommandPath = remember(context) { ForgeCommandInstaller.install(context.applicationContext) }
     val shellRc = remember(context) { TerminalShellConfig.ensure(context.applicationContext) }
     var activeId by remember { mutableStateOf(1) }
+    var focusedId by remember { mutableStateOf(1) }
     var splitId by remember { mutableStateOf<Int?>(null) }
 
     fun createTab(id: Int): TerminalTab {
-        val callbacks = TerminalCallbacks(context, { status = it }) { activeId = id }
+        val callbacks = TerminalCallbacks(context, { status = it }) { focusedId = id }
         val session = TerminalSession(
             "/system/bin/sh",
             projectRootPath ?: context.filesDir.absolutePath,
@@ -109,6 +110,7 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
     var nextId by remember { mutableStateOf(2) }
     val activeTab = sessions.firstOrNull { it.id == activeId } ?: sessions.first()
     val splitTab = splitId?.let { id -> sessions.firstOrNull { it.id == id && it.id != activeTab.id } }
+    val focusedTab = sessions.firstOrNull { it.id == focusedId } ?: activeTab
 
     DisposableEffect(sessions) {
         onDispose {
@@ -137,6 +139,7 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
         if (tab.session.pid > 0) tab.session.finishIfRunning()
         sessions.remove(tab)
         if (splitId == tab.id) splitId = null
+        if (focusedId == tab.id) focusedId = activeId
         if (sessions.isEmpty()) {
             val replacement = createTab(nextId)
             sessions.add(replacement)
@@ -208,9 +211,9 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
         ) {
             sessions.forEach { tab ->
                 if (tab.id == activeId) {
-                    Button(onClick = { activeId = tab.id }) { Text(tab.title) }
+                    Button(onClick = { activeId = tab.id; focusedId = tab.id }) { Text(tab.title) }
                 } else {
-                    TextButton(onClick = { activeId = tab.id }) { Text(tab.title) }
+                    TextButton(onClick = { activeId = tab.id; focusedId = tab.id }) { Text(tab.title) }
                 }
                 TextButton(onClick = { closeSession(tab) }) { Text("×") }
             }
@@ -224,9 +227,9 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            TerminalSessionPane(activeTab, Modifier.fillMaxWidth().weight(1f), { activeId = activeTab.id }) { view -> focusTerminal(view) }
+            TerminalSessionPane(activeTab, Modifier.fillMaxWidth().weight(1f), { focusedId = activeTab.id }) { view -> focusTerminal(view) }
             if (splitTab != null) {
-                TerminalSessionPane(splitTab, Modifier.fillMaxWidth().weight(1f), { activeId = splitTab.id }) { view -> focusTerminal(view) }
+                TerminalSessionPane(splitTab, Modifier.fillMaxWidth().weight(1f), { focusedId = splitTab.id }) { view -> focusTerminal(view) }
             }
         }
 
@@ -237,29 +240,29 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            TerminalKey(if (activeTab.callbacks.controlKey) "CTRL ✓" else "CTRL") { activeTab.callbacks.controlKey = !activeTab.callbacks.controlKey }
-            TerminalKey(if (activeTab.callbacks.altKey) "ALT ✓" else "ALT") { activeTab.callbacks.altKey = !activeTab.callbacks.altKey }
-            TerminalKey("ESC") { activeTab.session.write("\u001b") }
-            TerminalKey("TAB") { activeTab.session.write("\t") }
-            TerminalKey("↑") { activeTab.session.write("\u001b[A") }
-            TerminalKey("↓") { activeTab.session.write("\u001b[B") }
-            TerminalKey("←") { activeTab.session.write("\u001b[D") }
-            TerminalKey("→") { activeTab.session.write("\u001b[C") }
-            TerminalKey("HOME") { activeTab.session.write("\u001b[H") }
-            TerminalKey("END") { activeTab.session.write("\u001b[F") }
-            TerminalKey("PGUP") { activeTab.session.write("\u001b[5~") }
-            TerminalKey("PGDN") { activeTab.session.write("\u001b[6~") }
+            TerminalKey(if (focusedTab.callbacks.controlKey) "CTRL ✓" else "CTRL") { focusedTab.callbacks.controlKey = !focusedTab.callbacks.controlKey }
+            TerminalKey(if (focusedTab.callbacks.altKey) "ALT ✓" else "ALT") { focusedTab.callbacks.altKey = !focusedTab.callbacks.altKey }
+            TerminalKey("ESC") { focusedTab.session.write("\u001b") }
+            TerminalKey("TAB") { focusedTab.session.write("\t") }
+            TerminalKey("↑") { focusedTab.session.write("\u001b[A") }
+            TerminalKey("↓") { focusedTab.session.write("\u001b[B") }
+            TerminalKey("←") { focusedTab.session.write("\u001b[D") }
+            TerminalKey("→") { focusedTab.session.write("\u001b[C") }
+            TerminalKey("HOME") { focusedTab.session.write("\u001b[H") }
+            TerminalKey("END") { focusedTab.session.write("\u001b[F") }
+            TerminalKey("PGUP") { focusedTab.session.write("\u001b[5~") }
+            TerminalKey("PGDN") { focusedTab.session.write("\u001b[6~") }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            TerminalKey("CTRL-C") { activeTab.session.write("\u0003"); activeTab.callbacks.controlKey = false }
-            TerminalKey("CTRL-D") { activeTab.session.write("\u0004"); activeTab.callbacks.controlKey = false }
-            TerminalKey("CTRL-Z") { activeTab.session.write("\u001a"); activeTab.callbacks.controlKey = false }
-            TerminalKey("CTRL-L") { activeTab.session.write("\u000c"); activeTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-C") { focusedTab.session.write("\u0003"); focusedTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-D") { focusedTab.session.write("\u0004"); focusedTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-Z") { focusedTab.session.write("\u001a"); focusedTab.callbacks.controlKey = false }
+            TerminalKey("CTRL-L") { focusedTab.session.write("\u000c"); focusedTab.callbacks.controlKey = false }
             TerminalKey("Keyboard") {
-                activeTab.callbacks.view?.let(::focusTerminal)
+                focusedTab.callbacks.view?.let(::focusTerminal)
             }
         }
     }
