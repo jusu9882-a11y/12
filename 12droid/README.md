@@ -44,16 +44,21 @@ The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Roadmap
 
-1. Finish workspace operations: create files/folders, rename, delete, search, tabs, and syntax highlighting.
-2. Expand the PTY terminal with terminal-native command integration, persistent sessions, and an independently managed development environment.
-3. Add Git operations and repository status/diff/commit workflows.
-4. Add Gradle/Android SDK provisioning and APK build/install workflows, with remote builds where on-device constraints require them.
-5. Add opt-in ChatGPT and Gemini connectors using a secure external MCP connection. No AI chat agent will be built into 12Droid. Connector access will require explicit user enablement, scoped permissions, and revocation.
-6. Test on physical Android devices, optimize for limited memory/storage, and prepare signed release builds.
+12Droid is being developed as a complete, independent Android IDE. Its modules must share one project/workspace model and tool registry rather than behaving like disconnected utilities.
+
+1. Complete the workspace and editor: file/folder creation, rename, delete, search, editor tabs, syntax highlighting, completion, and diagnostics.
+2. Finish the integrated terminal and runtime manager. Use 12Forge to install and manage real Android-compatible runtimes, beginning with Python, then Node.js; OpenCV follows as a native library/toolkit with matching ABI builds.
+3. Connect language services and project-aware execution so editor actions, terminal commands, runtime selection, and project settings use the same workspace and environment.
+4. Add real build/run/debug adapters with task output, exit codes, diagnostics, breakpoints and runtime-supported debugging.
+5. Add Git operations and repository status/diff/branch/commit workflows.
+6. Add Android SDK/Gradle provisioning, APK/AAB build workflows, installation and deployment; use remote builds where on-device constraints require them.
+7. Expand device management, logs, connected-device workflows and supported deployment targets.
+8. Add opt-in ChatGPT and Gemini connectors through secure external integrations. No AI chat agent will be built into 12Droid; connector access requires explicit user enablement, scoped permissions and revocation.
+9. Test on physical Android devices, optimize for limited memory/storage, and prepare signed release builds.
 
 ## Relationship to desktop 12
 
-The desktop app remains the full Windows/Linux IDE. 12Droid is a native Android companion sharing compatible project formats where practical; it does not attempt to run desktop Avalonia UI on Android.
+12Droid is not a companion or a reduced mobile viewer. It is a full native Android IDE with its own editor, workspace, terminal, package manager, language runtimes, build/run tools, debugging and device integrations. Desktop 12 is the separate Windows/Linux IDE. The two products may share project formats, repository workflows and compatible tooling, but each has its own platform-native implementation.
 
 ## 12about command
 
