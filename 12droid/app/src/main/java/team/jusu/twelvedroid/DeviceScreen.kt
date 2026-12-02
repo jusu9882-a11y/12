@@ -252,6 +252,10 @@ private fun UsbDeviceCard(
             }
         }
     }
+    val adbClient = remember(usbManager) { AdbUsbClient(usbManager) }
+    val adbCandidate = remember(device.deviceId) { adbClient.findAdbInterface(device) }
+    val adbCommand = remember(device.deviceId) { mutableStateOf("getprop ro.product.model") }
+    val adbStatus = remember(device.deviceId) { mutableStateOf("ADB command has not been run.") }
 
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -332,6 +336,45 @@ private fun UsbDeviceCard(
                         }
                     }
                     if (index != endpoints.lastIndex) androidx.compose.material3.HorizontalDivider()
+                }
+                if (adbCandidate != null) {
+                    androidx.compose.material3.HorizontalDivider()
+                    Text("Android Debug Bridge (ADB)", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "ADB interface detected. The target must have USB debugging enabled and must authorize the 12Droid RSA key on its screen. Commands execute on the target as the normal adb shell user, not root.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = adbCommand.value,
+                        onValueChange = { adbCommand.value = it },
+                        label = { Text("Command to run on connected device") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                adbStatus.value = "Connecting and authenticating with ADB…"
+                                val result = runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        adbClient.executeShell(device, adbCandidate, adbCommand.value)
+                                    }
+                                }
+                                adbStatus.value = result.fold(
+                                    onSuccess = { "ADB completed.\\n" + it },
+                                    onFailure = { "ADB failed: ${it.message ?: "unknown error"}" }
+                                )
+                            }
+                        },
+                        enabled = adbCommand.value.isNotBlank()
+                    ) { Text("Run command over ADB") }
+                    Text(adbStatus.value, style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text(
+                        "No standard ADB USB interface on this device. USB serial, storage, and other device protocols require their own drivers/protocols.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 Text(
                     "Bulk transfers use this device's own USB protocol. Sending arbitrary bytes may have device-specific effects.",
