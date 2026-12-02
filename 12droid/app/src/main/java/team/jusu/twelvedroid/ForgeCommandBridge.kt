@@ -16,10 +16,10 @@ class ForgeCommandReceiver : BroadcastReceiver() {
         executor.execute {
             try {
                 val output = ForgeCommandRunner(context.applicationContext).execute(command)
-                pending.setResultCode(RESULT_OK)
+                pending.setResultCode(-1) // Activity.RESULT_OK
                 pending.setResultData(output)
             } catch (error: Exception) {
-                pending.setResultCode(RESULT_CANCELED)
+                pending.setResultCode(0) // Activity.RESULT_CANCELED
                 pending.setResultData("12forge: ${error.message ?: "operation failed"}")
             } finally {
                 pending.finish()
