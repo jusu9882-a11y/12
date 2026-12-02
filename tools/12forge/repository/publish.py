@@ -82,12 +82,22 @@ def build_package(package_root: Path, dist_packages: Path) -> dict:
     version = manifest.get("version")
     description = manifest.get("description", "")
     executables = manifest.get("executables", [])
+    abis = manifest.get("abis", ["any"])
+    min_android_api = manifest.get("min_android_api", 26)
     if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._+-]{0,63}", name):
         raise SystemExit(f"Invalid package name in {manifest_path}")
     if not isinstance(version, str) or not re.fullmatch(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}", version):
         raise SystemExit(f"Invalid package version for {name}")
     if not isinstance(description, str) or not isinstance(executables, list) or not all(isinstance(x, str) for x in executables):
         raise SystemExit(f"Invalid description/executables in {manifest_path}")
+    allowed_abis = {"any", "armeabi-v7a", "arm64-v8a", "x86", "x86_64", "riscv64"}
+    if (not isinstance(abis, list) or not abis or
+            not all(isinstance(abi, str) and abi in allowed_abis for abi in abis) or
+            len(set(abis)) != len(abis) or ("any" in abis and len(abis) != 1)):
+        raise SystemExit(f"Invalid Android ABI list in {manifest_path}")
+    if (not isinstance(min_android_api, int) or isinstance(min_android_api, bool)
+            or not 26 <= min_android_api <= 100):
+        raise SystemExit(f"Invalid min_android_api in {manifest_path}; expected an integer from 26 to 100")
     for item in executables:
         safe_relative_file(package_root, item)
 
@@ -110,6 +120,8 @@ def build_package(package_root: Path, dist_packages: Path) -> dict:
         "url": f"packages/{archive_name}",
         "sha256": digest,
         "executables": executables,
+        "abis": abis,
+        "min_android_api": min_android_api,
     }
 
 
