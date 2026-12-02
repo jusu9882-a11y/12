@@ -14,7 +14,77 @@ internal object TerminalShellConfig {
             HISTSIZE=1000
             export HISTFILE HISTSIZE
             set -o emacs 2>/dev/null || :
-            PS1='${'$'}{PWD} [${'$'}?] ${'$'} '
+            PS1='${'
+            export PS1
+        """.trimIndent() + "\n"
+
+        if (!profile.isFile || profile.readText() != contents) {
+            val temporary = File(home, ".mkshrc.tmp")
+            temporary.writeText(contents)
+            check(temporary.renameTo(profile) || run {
+                temporary.copyTo(profile, overwrite = true)
+                temporary.delete()
+            }) { "Could not prepare the terminal shell profile." }
+        }
+        return profile
+    }
+}}(pwd > "${'
+            export PS1
+        """.trimIndent() + "\n"
+
+        if (!profile.isFile || profile.readText() != contents) {
+            val temporary = File(home, ".mkshrc.tmp")
+            temporary.writeText(contents)
+            check(temporary.renameTo(profile) || run {
+                temporary.copyTo(profile, overwrite = true)
+                temporary.delete()
+            }) { "Could not prepare the terminal shell profile." }
+        }
+        return profile
+    }
+}}TWELVEDROID_CWD_FILE")${'
+            export PS1
+        """.trimIndent() + "\n"
+
+        if (!profile.isFile || profile.readText() != contents) {
+            val temporary = File(home, ".mkshrc.tmp")
+            temporary.writeText(contents)
+            check(temporary.renameTo(profile) || run {
+                temporary.copyTo(profile, overwrite = true)
+                temporary.delete()
+            }) { "Could not prepare the terminal shell profile." }
+        }
+        return profile
+    }
+}}{PWD} [${'
+            export PS1
+        """.trimIndent() + "\n"
+
+        if (!profile.isFile || profile.readText() != contents) {
+            val temporary = File(home, ".mkshrc.tmp")
+            temporary.writeText(contents)
+            check(temporary.renameTo(profile) || run {
+                temporary.copyTo(profile, overwrite = true)
+                temporary.delete()
+            }) { "Could not prepare the terminal shell profile." }
+        }
+        return profile
+    }
+}}?] ${'
+            export PS1
+        """.trimIndent() + "\n"
+
+        if (!profile.isFile || profile.readText() != contents) {
+            val temporary = File(home, ".mkshrc.tmp")
+            temporary.writeText(contents)
+            check(temporary.renameTo(profile) || run {
+                temporary.copyTo(profile, overwrite = true)
+                temporary.delete()
+            }) { "Could not prepare the terminal shell profile." }
+        }
+        return profile
+    }
+}} '
             export PS1
         """.trimIndent() + "\n"
 
