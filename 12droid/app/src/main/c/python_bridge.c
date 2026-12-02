@@ -44,9 +44,13 @@ Java_team_jusu_twelvedroid_PythonRuntime_nativeStart(
 ) {
     (void)instance;
     pthread_mutex_lock(&runtime_mutex);
-    if (runtime_started || Py_IsInitialized()) {
-        runtime_started = 1;
+    if (runtime_started) {
         pthread_mutex_unlock(&runtime_mutex);
+        return;
+    }
+    if (Py_IsInitialized()) {
+        pthread_mutex_unlock(&runtime_mutex);
+        throw_python_error(env, "Python initialization previously failed; restart 12Droid before trying again.");
         return;
     }
 
