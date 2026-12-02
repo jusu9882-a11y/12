@@ -137,13 +137,13 @@ case "${'$'}choice" in
     ;;
 esac
 
-printf '\033]10;%s\007\033]11;%s\007' "${' "${'
+printf '\033]10;%s\007\033]11;%s\007' "${'$'}foreground" "${'$'}background"
 index=0
-for value in ${'
-  printf '\033]4;%s;%s\007' "${'
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset ${' applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -248,11 +248,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -357,11 +357,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -466,11 +466,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -574,10 +574,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -682,11 +682,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -791,11 +791,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -900,11 +900,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1010,7 +1010,7 @@ echo "=================================================="
 }index" "${'
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1115,11 +1115,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1224,11 +1224,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1333,11 +1333,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1441,10 +1441,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1549,11 +1549,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1658,11 +1658,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1767,11 +1767,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1877,7 +1877,7 @@ echo "=================================================="
 }value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -1982,11 +1982,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2091,11 +2091,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2200,11 +2200,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2308,10 +2308,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2416,11 +2416,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2525,11 +2525,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2634,11 +2634,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2846,11 +2846,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -2955,11 +2955,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3064,11 +3064,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3172,10 +3172,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3280,11 +3280,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3389,11 +3389,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3498,11 +3498,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3608,7 +3608,7 @@ echo "=================================================="
 }index" "${'
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3713,11 +3713,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3822,11 +3822,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -3931,11 +3931,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4039,10 +4039,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4147,11 +4147,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4256,11 +4256,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4365,11 +4365,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4475,7 +4475,7 @@ echo "=================================================="
 }value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4580,11 +4580,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4689,11 +4689,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4798,11 +4798,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -4906,10 +4906,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5014,11 +5014,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5123,11 +5123,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5232,11 +5232,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5444,11 +5444,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5553,11 +5553,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5662,11 +5662,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5770,10 +5770,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5878,11 +5878,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -5987,11 +5987,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6096,11 +6096,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6206,7 +6206,7 @@ echo "=================================================="
 }index" "${'
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6311,11 +6311,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6420,11 +6420,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6529,11 +6529,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6637,10 +6637,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6745,11 +6745,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6854,11 +6854,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -6963,11 +6963,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7073,7 +7073,7 @@ echo "=================================================="
 }value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7178,11 +7178,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7287,11 +7287,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7396,11 +7396,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7504,10 +7504,10 @@ echo "=================================================="
     }
 }
 }palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7612,11 +7612,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7721,11 +7721,11 @@ echo "=================================================="
 }
 }background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
@@ -7830,11 +7830,11 @@ echo "=================================================="
 }
 }foreground" "$background"
 index=0
-for value in $palette; do
-  printf '\033]4;%s;%s\007' "$index" "$value"
+for value in ${'$'}palette; do
+  printf '\033]4;%s;%s\007' "${'$'}index" "${'$'}value"
   index=$((index + 1))
 done
-echo "Terminal colour preset $choice ($name) applied."
+echo "Terminal colour preset ${'$'}choice (${'$'}name) applied."
 """
 
         val backgroundScript = """#!/system/bin/sh
