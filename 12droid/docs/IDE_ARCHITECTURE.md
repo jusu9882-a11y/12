@@ -44,6 +44,8 @@ Therefore:
 
 A runtime is not considered available merely because a catalogue entry exists. It is ready only after its real interpreter/compiler, launcher, libraries, terminal integration and representative execution tests pass on the target ABI.
 
+The first CPython integration targets ARM64 and uses the official CPython 3.14.10 Android embeddable distribution. The app packages its native `libpython` and external JNI libraries; `12forge install python` stages the standard library into private runtime storage. The terminal launcher forwards commands to a persistent in-process CPython console. This implementation is not considered verified until the native Android build succeeds and a physical ARM64 device passes REPL and script-execution tests. Python `pip` and Android wheel support remain future work.
+
 ## Implementation status at this point
 
 Already present in the current codebase:
@@ -52,10 +54,12 @@ Already present in the current codebase:
 - Terminal tabs and device-command integration.
 - A 12Forge signed-index/package engine and terminal command bridge.
 - A repository publisher that builds ZIP packages and signs indexes.
+- Initial embedded CPython ARM64 source integration: verified upstream bootstrap script, native JNI bridge, standard-library activation, and terminal REPL/script launcher (build and device execution verification pending).
 
 Still required for a complete development workflow:
 - A cohesive project/workspace model shared by editor, terminal and build tasks.
-- Runtime installation and execution proven with real Android-compatible Python and Node.js payloads.
+- CI and physical-device verification of the initial embedded CPython integration, followed by Python Android wheel support.
+- Node.js runtime installation and execution proven with a real Android-compatible payload.
 - Runtime-aware package installation (including Python Android wheel compatibility).
 - Build/run adapters and diagnostics for each supported language and project type.
 - Integrated debugging, Git workflows, SDK/toolchain management and device deployment.
