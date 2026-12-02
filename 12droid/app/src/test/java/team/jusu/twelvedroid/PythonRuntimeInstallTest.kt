@@ -41,6 +41,8 @@ class PythonRuntimeInstallTest {
         val path = ForgeCommandInstaller.install(context)
         assertTrue(File(path, "12forge").canExecute())
         assertTrue(File(path, "python").canExecute())
+        assertTrue(File(path, "python3").canExecute())
+        assertTrue(File(path, "python3.14").canExecute())
         assertTrue(File(path, "python").readText().contains("python-exec:"))
     }
 }
