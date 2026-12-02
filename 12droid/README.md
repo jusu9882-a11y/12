@@ -9,6 +9,7 @@
 - Persistent read/write permission for the folder explicitly selected by the user.
 - A real PTY-backed Android system shell terminal (not a Linux distribution or Termux app), with an embedded external-device ADB console for USB discovery, Android USB permission, RSA authorization, and real target-shell command execution.
 - `12device` terminal diagnostics (`info`, `storage`, `memory`, `processes`, and `network`) backed by actual Android shell commands; output is subject to Android app-UID permissions.
+- `12info-background` terminal command showing 12Droid project identity, JTT (JUSU TECH TEAM), founder/maintainer/developer attribution, contact email, and the GitHub source repository.
 - Terminal colour presets available as `colour 1` through `colour 8` (also `color`), with `colour list` and `colour reset`; presets change the live terminal palette using standard xterm colour sequences.
 - A Device screen backed by Android system APIs for live device identity, battery, active network transport, storage capacity, and available sensors.
 - USB host discovery through Android `UsbManager`, including the real Android per-device permission prompt, interface/endpoint descriptor inspection, and permission-gated bulk IN reads / bulk OUT writes with bounded transfer sizes. Standard ADB USB interfaces can be authenticated with a persistent RSA host key in Android Keystore and used to run explicitly submitted shell commands on the connected target.
@@ -52,6 +53,19 @@ The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 ## Relationship to desktop 12
 
 The desktop app remains the full Windows/Linux IDE. 12Droid is a native Android companion sharing compatible project formats where practical; it does not attempt to run desktop Avalonia UI on Android.
+
+## 12Droid project information command
+
+Run `12info-background` in the terminal to display the product overview and attribution:
+
+- Product: 12Droid, part of the 12 project
+- Company: JTT (JUSU TECH TEAM)
+- Founder: FRANCIS JUSU
+- Maintainer: FRANCIS JUSU
+- Developer: FRANCIS JUSU
+- Contact: jusufrancis08@gmail.com
+- Git hosting: GitHub
+- Repository: [jusu9882-a11y/12](https://github.com/jusu9882-a11y/12)
 
 ## Terminal colour commands
 
