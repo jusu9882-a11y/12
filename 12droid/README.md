@@ -15,6 +15,7 @@
 - A Device screen backed by Android system APIs for live device identity, battery, active network transport, storage capacity, and available sensors.
 - USB host discovery through Android `UsbManager`, including the real Android per-device permission prompt, interface/endpoint descriptor inspection, and permission-gated bulk IN reads / bulk OUT writes with bounded transfer sizes. Standard ADB USB interfaces can be authenticated with a persistent RSA host key in Android Keystore and used to run explicitly submitted shell commands on the connected target.
 - 12Forge package manager foundation: configurable HTTPS catalogue (saved locally), package search, install/update/remove, SHA-256 archive verification, staged activation, guarded ZIP extraction, and optional executable manifests.
+- Embedded CPython 3.14.10 Android ARM64 integration: official CPython Android libraries, a JNI embedding bridge, private standard-library activation through `12forge install python`, and a terminal launcher with a persistent interactive console. This implementation is awaiting native CI and physical-device execution verification.
 - Declared 12Forge executables are path-validated, marked executable after extraction, and added to the embedded terminal PATH; undeclared files are not automatically executable.
 - Top-level project folder browsing and navigation into subfolders.
 - Open text files, edit their contents, and save changes back to the selected document provider.
@@ -23,24 +24,47 @@
 
 A 12Forge index uses schema 1 with a `packages` array. Each package has `name`, `version`, `description`, `url`, and `sha256`. Optional `abis` declares compatible Android ABIs (for example `["arm64-v8a"]`; use `["any"]` only for architecture-independent content), and `min_android_api` declares the minimum Android API level. Legacy entries default to `["any"]` and API 26. Optional `executables` is an array of package-relative file paths (for example `["bin/tool"]`); every declared path must exist inside the extracted archive. The terminal adds the parent directories of installed declared executables to PATH. 12Forge checks ABI and minimum API compatibility before downloading a package. Every catalogue is accompanied by a detached raw 64-byte Ed25519 signature at `<index-url>.sig`. 12Droid verifies the exact downloaded index bytes using the configured Base64-encoded Ed25519 X.509 public key before parsing the catalogue. Obtain and verify that public key through a trusted independent channel before entering it; the key field is not a first-use trust bootstrap. Package SHA-256 values are covered by the signed index, so archive integrity and publisher authentication are checked separately.
 
-The current editor is a functional plain-text editor. Syntax highlighting, editor tabs, Git integration, a managed Linux root filesystem, and Android build tooling are not implemented yet. Python must be integrated as an embedded Android runtime through libpython and JNI, not as a desktop-style standalone executable; see the [official CPython Android embedding guide](https://docs.python.org/3/using/android.html). USB support discovers devices, inspects descriptors, and performs generic bulk endpoint reads/writes after permission is granted. A minimal ADB-over-USB host client supports RSA token authentication, target-side key authorization, and interactive one-shot shell commands on standard ADB USB interfaces. The ADB console is available directly inside the Terminal screen as well as the Device screen. It is not yet physically validated across device vendors. USB control transfers, wireless ADB pairing, and non-ADB device-specific protocols remain future work. The terminal is an app-UID shell, not a root shell: Android restricts access to protected processes, private data belonging to other apps, and privileged system services. 12Forge currently has no official public package repository; users must provide a compatible HTTPS repository index until the official catalogue is published.
+The current editor is a functional plain-text editor. Syntax highlighting, editor tabs, Git integration, a managed Linux root filesystem, and Android build tooling are not implemented yet. Python uses the official embedded Android model: the native `libpython` library is packaged for ARM64, and the standard library is activated in 12Forge private storage. It is not a standalone Linux executable or a system-wide Android install. The [official CPython Android guide](https://docs.python.org/3/using/android.html) documents this model. Python `pip`, Android-compatible wheel installation, and third-party native Python extensions are not implemented yet. USB support discovers devices, inspects descriptors, and performs generic bulk endpoint reads/writes after permission is granted. A minimal ADB-over-USB host client supports RSA token authentication, target-side key authorization, and interactive one-shot shell commands on standard ADB USB interfaces. The ADB console is available directly inside the Terminal screen as well as the Device screen. It is not yet physically validated across device vendors. USB control transfers, wireless ADB pairing, and non-ADB device-specific protocols remain future work. The terminal is an app-UID shell, not a root shell: Android restricts access to protected processes, private data belonging to other apps, and privileged system services. 12Forge currently has no official public package repository; users must provide a compatible HTTPS repository index until the official catalogue is published.
 
 ## Requirements
 
 - JDK 17
 - Android SDK Platform 35
 - Android Gradle Plugin 8.13.0 / Gradle 8.13
+- Android NDK 27.2.12479018 and CMake 3.22.1
+- curl, tar, and sha256sum for the verified CPython bootstrap
 - Android 8.0 (API 26) or later
 
 ## Build
 
-From this directory, with Gradle 8.13 installed:
+From this directory, with the Android SDK, NDK, CMake, and Gradle 8.13 installed:
 
 ```sh
-gradle assembleDebug
+./scripts/bootstrap-cpython.sh
+cd app
+gradle testDebugUnitTest assembleDebug
 ```
 
-The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+The bootstrap downloads the official CPython 3.14.10 Android ARM64 distribution from python.org and verifies its published SHA-256 before extracting the build prefix. The generated prefix is ignored by Git and is not committed. The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Python runtime (ARM64 preview)
+
+After installing the 12Droid build that contains the embedded runtime, use:
+
+```sh
+12forge install python
+python --version
+python -c "print('Hello from 12Droid')"
+python
+>>> value = 12 * 12
+>>> print(value)
+144
+>>> exit()
+```
+
+You can also run a Python script by passing its path to `python script.py`. The interactive console keeps interpreter state between entered lines while the 12Droid app process remains alive. The runtime's native `libpython` is shipped in the app for ARM64; `12forge install python` stages the matching standard library and runtime files in app-private storage. Updating the native CPython version currently requires a new 12Droid build.
+
+**Not yet supported:** `pip`, Android wheel resolution/installation, native extension builds, Python debugger integration, and Python project/editor integration. Do not install Linux wheels or use Linux Python binaries on Android. Physical-device testing is still required.
 
 ## Roadmap
 
