@@ -32,7 +32,7 @@ class ForgeCommandRunnerTest {
         val preferences = context.getSharedPreferences("12forge", android.content.Context.MODE_PRIVATE)
         preferences.edit().clear().commit()
         try {
-            val error = runCatching { runner.execute("search python") }.exceptionOrNull()
+            val error = runCatching { runner.execute("search opencv") }.exceptionOrNull()
             assertTrue(error is IllegalArgumentException)
             assertTrue(error?.message.orEmpty().contains("No trusted repository configured"))
         } finally {
