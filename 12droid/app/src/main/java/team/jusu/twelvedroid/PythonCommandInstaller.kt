@@ -12,7 +12,7 @@ object PythonCommandInstaller {
 
         val script = File(bin, "python")
         script.writeText("""#!/system/bin/sh
-result_dir="\${resultDirectory.absolutePath}"
+result_dir="${resultDirectory.absolutePath}"
 request_id="$$"
 output_file="\${'$'}result_dir/\${'$'}request_id.output"
 status_file="\${'$'}result_dir/\${'$'}request_id.status"
@@ -86,7 +86,7 @@ case "$1" in
     exit "$?"
     ;;
   --help|-h)
-    echo "12Droid embedded Python \${PythonRuntime.VERSION}"
+    echo "12Droid embedded Python ${PythonRuntime.VERSION}"
     echo "Usage: python [--version] [-c command] [-m module] [script.py]"
     echo "Run without arguments to open the persistent interactive REPL."
     exit 0
@@ -100,7 +100,7 @@ if [ "$#" -gt 0 ]; then
   exit "$?"
 fi
 
-echo "Python \${PythonRuntime.VERSION} (12Droid embedded CPython)"
+echo "Python ${PythonRuntime.VERSION} (12Droid embedded CPython)"
 echo "Type exit() or press Ctrl-D to leave."
 PY_MORE=0
 while :; do
