@@ -49,7 +49,7 @@ jobs:
           yes | sdkmanager --licenses
 
       - name: Download and verify official CPython Android runtime
-        run: ./scripts/bootstrap-cpython.sh
+        run: bash ./scripts/bootstrap-cpython.sh
 
       - name: Run unit tests with Robolectric dependency retry
         shell: bash
