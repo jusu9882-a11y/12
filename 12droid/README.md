@@ -45,7 +45,7 @@ cd app
 gradle testDebugUnitTest assembleDebug
 ```
 
-The bootstrap downloads the official CPython 3.14.10 Android ARM64 distribution from python.org and verifies its published SHA-256 before extracting the build prefix. The generated prefix is ignored by Git and is not committed. The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
+The bootstrap downloads the official CPython 3.14.10 Android ARM64 distribution from python.org and verifies its published SHA-256 before extracting the build prefix. The CPython PSF license notice is included in the APK at `assets/licenses/CPython-PSF-LICENSE.txt`. The generated prefix is ignored by Git and is not committed. The APK is generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Python runtime (ARM64 preview)
 
@@ -64,7 +64,7 @@ python
 
 You can also run a Python script by passing its path to `python script.py`. The interactive console keeps interpreter state between entered lines while the 12Droid app process remains alive. The runtime's native `libpython` is shipped in the app for ARM64; `12forge install python` stages the matching standard library and runtime files in app-private storage. Updating the native CPython version currently requires a new 12Droid build.
 
-**Not yet supported:** `pip`, Android wheel resolution/installation, native extension builds, Python debugger integration, and Python project/editor integration. Do not install Linux wheels or use Linux Python binaries on Android. Physical-device testing is still required.
+**Not yet supported:** `pip`, Android wheel resolution/installation, native extension builds, Python debugger integration, and Python project/editor integration. Do not install Linux wheels or use Linux Python binaries on Android. Run `gradle connectedDebugAndroidTest` from `12droid/app` with an ARM64 Android device connected to execute the CPython REPL and script smoke tests. Physical-device testing is still required.
 
 ## Roadmap
 
