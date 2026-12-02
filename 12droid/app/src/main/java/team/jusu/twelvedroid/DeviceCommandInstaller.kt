@@ -24,7 +24,7 @@ need() {
   }
 }
 
-case "${'
+case "${'$'}{1:-help}" in
   help|-h|--help)
     usage
     ;;
