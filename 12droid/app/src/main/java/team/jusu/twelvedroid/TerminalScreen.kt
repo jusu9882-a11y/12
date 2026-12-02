@@ -74,9 +74,11 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
     val devicePath = remember(context) { DeviceCommandInstaller.install(context.applicationContext) }
     val forgeCommandPath = remember(context) { ForgeCommandInstaller.install(context.applicationContext) }
     val shellRc = remember(context) { TerminalShellConfig.ensure(context.applicationContext) }
+    var activeId by remember { mutableStateOf(1) }
+    var splitId by remember { mutableStateOf<Int?>(null) }
 
     fun createTab(id: Int): TerminalTab {
-        val callbacks = TerminalCallbacks(context) { status = it }
+        val callbacks = TerminalCallbacks(context, { status = it }) { activeId = id }
         val session = TerminalSession(
             "/system/bin/sh",
             projectRootPath ?: context.filesDir.absolutePath,
@@ -104,9 +106,9 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
     val sessions = remember(context, forgePath, devicePath, projectRootPath) {
         mutableStateListOf(createTab(1))
     }
-    var activeId by remember { mutableStateOf(1) }
     var nextId by remember { mutableStateOf(2) }
     val activeTab = sessions.firstOrNull { it.id == activeId } ?: sessions.first()
+    val splitTab = splitId?.let { id -> sessions.firstOrNull { it.id == id && it.id != activeTab.id } }
 
     DisposableEffect(sessions) {
         onDispose {
@@ -134,6 +136,7 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
     fun closeSession(tab: TerminalTab) {
         if (tab.session.pid > 0) tab.session.finishIfRunning()
         sessions.remove(tab)
+        if (splitId == tab.id) splitId = null
         if (sessions.isEmpty()) {
             val replacement = createTab(nextId)
             sessions.add(replacement)
@@ -186,6 +189,15 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
                 OutlinedButton(onClick = { adbExpanded = !adbExpanded }) {
                     Text(if (adbExpanded) "Hide ADB" else "USB ADB")
                 }
+                OutlinedButton(onClick = {
+                    if (splitTab != null) splitId = null else {
+                        val other = sessions.firstOrNull { it.id != activeTab.id } ?: createTab(nextId).also {
+                            sessions.add(it)
+                            nextId += 1
+                        }
+                        splitId = other.id
+                    }
+                }) { Text(if (splitTab != null) "Close split" else "Split") }
                 Button(onClick = ::addSession) { Text("+ New") }
             }
         }
@@ -208,28 +220,14 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
             TerminalAdbConsole()
         }
 
-        key(activeTab.id) {
-            AndroidView(
-                factory = { viewContext ->
-                    TerminalView(viewContext, null).apply {
-                        setTerminalViewClient(activeTab.callbacks)
-                        setTextSize(14)
-                        isFocusable = true
-                        isFocusableInTouchMode = true
-                        attachSession(activeTab.session)
-                        activeTab.callbacks.view = this
-                        post { focusTerminal(this) }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                update = { view ->
-                    if (view.mTermSession !== activeTab.session) {
-                        view.setTerminalViewClient(activeTab.callbacks)
-                        view.attachSession(activeTab.session)
-                        activeTab.callbacks.view = view
-                    }
-                }
-            )
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            TerminalSessionPane(activeTab, Modifier.fillMaxWidth().weight(1f), { activeId = activeTab.id }) { view -> focusTerminal(view) }
+            if (splitTab != null) {
+                TerminalSessionPane(splitTab, Modifier.fillMaxWidth().weight(1f), { activeId = splitTab.id }) { view -> focusTerminal(view) }
+            }
         }
 
         Text(status, style = MaterialTheme.typography.labelSmall,
@@ -268,13 +266,41 @@ fun RealTerminalScreen(projectRootUri: Uri? = null) {
 }
 
 @Composable
+private fun TerminalSessionPane(tab: TerminalTab, modifier: Modifier, onFocus: () -> Unit, onReady: (TerminalView) -> Unit) {
+    key(tab.id) {
+        AndroidView(
+            factory = { viewContext ->
+                TerminalView(viewContext, null).apply {
+                    setTerminalViewClient(tab.callbacks)
+                    setTextSize(14)
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    attachSession(tab.session)
+                    tab.callbacks.view = this
+                    setOnFocusChangeListener { _, hasFocus -> if (hasFocus) onFocus() }
+                    post { onReady(this) }
+                }
+            },
+            modifier = modifier,
+            update = { view ->
+                if (view.mTermSession !== tab.session) {
+                    view.setTerminalViewClient(tab.callbacks)
+                    view.attachSession(tab.session)
+                    tab.callbacks.view = view
+                }
+            }
+        )
+    }
+}
+@Composable
 private fun TerminalKey(label: String, onClick: () -> Unit) {
     TextButton(onClick = onClick) { Text(label) }
 }
 
 private class TerminalCallbacks(
     private val context: Context,
-    private val onStatus: (String) -> Unit
+    private val onStatus: (String) -> Unit,
+    private val onFocus: () -> Unit
 ) : TerminalSessionClient, TerminalViewClient {
     lateinit var session: TerminalSession
     var view: TerminalView? = null
@@ -323,6 +349,7 @@ private class TerminalCallbacks(
 
     override fun onScale(scale: Float): Float = scale.coerceIn(0.75f, 2.0f)
     override fun onSingleTapUp(e: MotionEvent) {
+        onFocus()
         view?.requestFocus()
         view?.let {
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
