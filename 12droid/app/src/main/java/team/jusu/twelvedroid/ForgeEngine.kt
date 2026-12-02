@@ -89,11 +89,15 @@ class ForgeEngine(context: Context) {
         } catch (_: IllegalArgumentException) {
             throw IllegalArgumentException("Trusted repository public key is not valid Base64.")
         }
-        val rawKey = try {
-            SubjectPublicKeyInfo.getInstance(encodedKey).publicKeyData.bytes
+        val publicKeyInfo = try {
+            SubjectPublicKeyInfo.getInstance(encodedKey)
         } catch (_: Exception) {
             throw IllegalArgumentException("Trusted repository key must be an Ed25519 X.509 public key.")
         }
+        require(publicKeyInfo.algorithm.algorithm == org.bouncycastle.asn1.ASN1ObjectIdentifier(ED25519_OID)) {
+            "Trusted repository key must use the Ed25519 algorithm."
+        }
+        val rawKey = publicKeyInfo.publicKeyData.bytes
         require(rawKey.size == ED25519_PUBLIC_KEY_BYTES) { "Invalid Ed25519 public key length." }
         require(signatureBytes.size == ED25519_SIGNATURE_BYTES) { "Repository signature must be a 64-byte Ed25519 signature." }
         val verifier = Ed25519Signer()
@@ -284,8 +288,9 @@ class ForgeEngine(context: Context) {
 
     private fun requireHttps(address: String): String {
         val parsed = URL(address)
-        require(parsed.protocol.equals("https", true) && parsed.userInfo == null) {
-            "12Forge repositories must use HTTPS without embedded credentials."
+        require(parsed.protocol.equals("https", true) && parsed.userInfo == null &&
+            parsed.query == null && parsed.ref == null) {
+            "12Forge repository URLs must use HTTPS without credentials, query strings, or fragments."
         }
         return parsed.toString()
     }
@@ -323,6 +328,7 @@ class ForgeEngine(context: Context) {
         private val SHA256 = Regex("[a-f0-9]{64}")
         private const val MAX_INDEX_BYTES = 2 * 1024 * 1024
         private const val MAX_SIGNATURE_BYTES = 128
+        private const val ED25519_OID = "1.3.101.112"
         private const val ED25519_PUBLIC_KEY_BYTES = 32
         private const val ED25519_SIGNATURE_BYTES = 64
         private const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
