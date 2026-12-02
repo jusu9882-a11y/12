@@ -5,39 +5,52 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
-import android.view.View
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.runtime.key
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 
+private data class TerminalTab(
+    val id: Int,
+    val title: String,
+    val session: TerminalSession,
+    val callbacks: TerminalCallbacks
+)
+
 @Composable
 fun RealTerminalScreen() {
     val context = LocalContext.current
-    val status = remember { mutableStateOf("Starting Android shell…") }
+    var status by remember { mutableStateOf("Starting Android shell…") }
     val forgePath = remember(context) { ForgeEngine(context.applicationContext).executableSearchPath() }
     val devicePath = remember(context) { DeviceCommandInstaller.install(context.applicationContext) }
-    val callbacks = remember(context) { TerminalCallbacks(context) { status.value = it } }
-    val session = remember(context) {
-        TerminalSession(
+
+    fun createTab(id: Int): TerminalTab {
+        val callbacks = TerminalCallbacks(context) { status = it }
+        val session = TerminalSession(
             "/system/bin/sh",
             context.filesDir.absolutePath,
             arrayOf("sh"),
@@ -50,46 +63,107 @@ fun RealTerminalScreen() {
             ),
             2000,
             callbacks
-        ).also { callbacks.session = it }
+        )
+        callbacks.session = session
+        return TerminalTab(id, "Terminal $id", session, callbacks)
     }
 
-    DisposableEffect(session) {
-        onDispose { if (session.pid > 0) session.finishIfRunning() }
+    val sessions = remember(context, forgePath, devicePath) {
+        mutableStateListOf(createTab(1))
+    }
+    var activeId by remember { mutableStateOf(1) }
+    var nextId by remember { mutableStateOf(2) }
+    val activeTab = sessions.firstOrNull { it.id == activeId } ?: sessions.first()
+
+    DisposableEffect(sessions) {
+        onDispose {
+            sessions.forEach { tab ->
+                if (tab.session.pid > 0) tab.session.finishIfRunning()
+            }
+        }
+    }
+
+    fun addSession() {
+        val tab = createTab(nextId)
+        sessions.add(tab)
+        activeId = tab.id
+        nextId += 1
+        status = "${tab.title} started."
+    }
+
+    fun closeSession(tab: TerminalTab) {
+        if (tab.session.pid > 0) tab.session.finishIfRunning()
+        sessions.remove(tab)
+        if (sessions.isEmpty()) {
+            val replacement = createTab(nextId)
+            sessions.add(replacement)
+            activeId = replacement.id
+            nextId += 1
+            status = "Started a fresh terminal session."
+        } else if (activeId == tab.id) {
+            activeId = sessions.last().id
+            status = "Switched to ${sessions.last().title}."
+        }
     }
 
     Column(
         Modifier.fillMaxSize().padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text("Terminal", style = MaterialTheme.typography.headlineSmall)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Terminal", style = MaterialTheme.typography.headlineSmall)
+            Button(onClick = ::addSession) { Text("+ New") }
+        }
         Text(
-            "Local Android shell • app-private working directory",
+            "Local Android shell • each tab runs its own independent shell process",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(status.value, style = MaterialTheme.typography.labelSmall)
-        TerminalAdbConsole()
-        AndroidView(
-            factory = { viewContext ->
-                TerminalView(viewContext, null).apply {
-                    setTerminalViewClient(callbacks)
-                    setTextSize(13)
-                    attachSession(session)
-                    callbacks.view = this
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            sessions.forEach { tab ->
+                if (tab.id == activeId) {
+                    Button(onClick = { activeId = tab.id }) { Text(tab.title) }
+                } else {
+                    TextButton(onClick = { activeId = tab.id }) { Text(tab.title) }
                 }
-            },
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            update = { view ->
-                if (view.mTermSession !== session) view.attachSession(session)
+                TextButton(onClick = { closeSession(tab) }) { Text("×") }
             }
-        )
+        }
+        Text(status, style = MaterialTheme.typography.labelSmall)
+        TerminalAdbConsole()
+        key(activeTab.id) {
+            AndroidView(
+                factory = { viewContext ->
+                    TerminalView(viewContext, null).apply {
+                        setTerminalViewClient(activeTab.callbacks)
+                        setTextSize(13)
+                        attachSession(activeTab.session)
+                        activeTab.callbacks.view = this
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                update = { view ->
+                    if (view.mTermSession !== activeTab.session) {
+                        view.setTerminalViewClient(activeTab.callbacks)
+                        view.attachSession(activeTab.session)
+                        activeTab.callbacks.view = view
+                    }
+                }
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TerminalKey("ESC") { session.write("\u001b") }
-            TerminalKey("TAB") { session.write("\t") }
-            TerminalKey("CTRL-C") { session.write("\u0003") }
-            TerminalKey("CTRL-D") { session.write("\u0004") }
-            TerminalKey("↑") { session.write("\u001b[A") }
-            TerminalKey("↓") { session.write("\u001b[B") }
+            TerminalKey("ESC") { activeTab.session.write("\\u001b") }
+            TerminalKey("TAB") { activeTab.session.write("\\t") }
+            TerminalKey("CTRL-C") { activeTab.session.write("\\u0003") }
+            TerminalKey("CTRL-D") { activeTab.session.write("\\u0004") }
+            TerminalKey("↑") { activeTab.session.write("\\u001b[A") }
+            TerminalKey("↓") { activeTab.session.write("\\u001b[B") }
         }
     }
 }
@@ -163,7 +237,7 @@ private class TerminalCallbacks(
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
     override fun onEmulatorSet() {
         onStatus("Terminal emulator attached.")
-        // Restore the last valid preset whenever a fresh PTY session is attached.
+        // Restore the last valid preset whenever this independent PTY session attaches.
         session.write(
             """if [ -r "${'$'}HOME/.12droid-colour" ]; then
   saved_colour="${'$'}(cat "${'$'}HOME/.12droid-colour")"
