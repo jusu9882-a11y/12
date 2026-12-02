@@ -46,7 +46,7 @@ internal class TerminalSessionStore(context: Context) {
         return runCatching {
             val root = JSONObject(raw)
             val array = root.optJSONArray("sessions") ?: JSONArray()
-            val sessions = buildList {
+            val sessions = buildList<TerminalSessionMetadata> {
                 for (index in 0 until array.length()) {
                     val item = array.optJSONObject(index) ?: continue
                     val id = item.optInt("id", -1)
