@@ -1,6 +1,5 @@
 package team.jusu.twelvedroid
 
-import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,7 +25,7 @@ class TerminalShellConfigTest {
 
     @Test
     fun doesNotRewriteAnUnchangedProfile() {
-        val context = RuntimeEnvironment.getApplication<Context>()
+        val context = RuntimeEnvironment.getApplication()
 
         val first = TerminalShellConfig.ensure(context)
         val firstModified = first.lastModified()
