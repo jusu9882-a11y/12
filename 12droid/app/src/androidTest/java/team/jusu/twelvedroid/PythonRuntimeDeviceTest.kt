@@ -42,10 +42,12 @@ class PythonRuntimeDeviceTest {
     fun embeddedInterpreterRunsPythonFiles() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         PythonRuntime.install(context)
-        val script = java.io.File(context.filesDir, "runtime-smoke.py")
-        script.writeText("print('12Droid Python file execution passed')\n")
-        val result = PythonRuntime.executeFile(context, script.absolutePath)
+        val workingDirectory = java.io.File(context.filesDir, "python-work").apply { mkdirs() }
+        val script = java.io.File(workingDirectory, "runtime-smoke.py")
+        script.writeText("import os\\nprint('12Droid Python file execution passed')\\nprint(os.getcwd())\\n")
+        val result = PythonRuntime.executeFile(context, script.name, workingDirectory.absolutePath)
         assertTrue(result.stdout.contains("12Droid Python file execution passed"))
+        assertTrue(result.stdout.contains(workingDirectory.absolutePath))
         assertEquals("", result.stderr)
     }
 }
