@@ -404,6 +404,6 @@ private fun EditorScreen(
 }
 
 @Composable
-private fun TerminalScreen() {
-    RealTerminalScreen()
+private fun TerminalScreen(projectRootUri: Uri?) {
+    RealTerminalScreen(projectRootUri)
 }
